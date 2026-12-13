@@ -37,6 +37,20 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if got["invoice_prefix"] != "PC" || got["currency"] != "LKR" {
 		t.Fatalf("patch: %+v", got)
 	}
+	// Written by the Go audit writer (not a DB function): actor, tenant and source come
+	// from the request context.
+	var (
+		actorType, source string
+		actorID           uuid.UUID
+	)
+	if err := env.Super.QueryRow(context.Background(),
+		"SELECT actor_type, actor_id, source FROM audit_log WHERE tenant_id = $1 AND action = 'workspace.updated'",
+		ws.ID).Scan(&actorType, &actorID, &source); err != nil {
+		t.Fatalf("workspace.updated audit row: %v", err)
+	}
+	if actorType != "user" || actorID != m.User.ID || source == "" {
+		t.Fatalf("workspace.updated audit row: actor_type=%q actor_id=%s source=%q", actorType, actorID, source)
+	}
 	status, _ := c.do("PATCH", "/v1/workspace", map[string]any{"invoice_prefix": "bad prefix!"})
 	if status != 422 {
 		t.Fatalf("invalid prefix: %d", status)

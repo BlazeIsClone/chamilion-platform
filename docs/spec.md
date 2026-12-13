@@ -94,8 +94,8 @@ Rules:
 |---|---|
 | HTTP | stdlib `net/http` (1.22+ routing) |
 | DB driver | `pgx/v5` |
-| Queries | `sqlc` (plain SQL files, generated type-safe code) |
-| Dynamic filters | `sqlc.narg` nullable params; `squirrel` only if a list query gets messy |
+| Queries | plain `pgx` (SQL constants next to the repository methods, scanned into domain types; no code generation). Chosen over sqlc for readability: see decision 0003 |
+| Dynamic filters | build the `WHERE` clause in Go with parameters; never interpolate values |
 | Migrations | `goose` |
 | Background jobs | `River` (Postgres-backed) |
 | Logging | `log/slog`, JSON, structured |
@@ -127,7 +127,7 @@ Pin TanStack package versions exactly. Treat upgrades as planned work.
 The Go backend is the core of the product and lives at the repo root (one `go.mod`). The frontends sit beside it as flat, self-contained apps: no pnpm workspace, no root `package.json`. Each app has its own `package.json`, lockfile and Dockerfile, builds from its own folder and is deployed separately. Each generates its own API client from `api/openapi.yaml` (via its `gen:api` script, run by `make api-client`), so the spec, not a shared package, is the single source of truth; CI fails if a committed client is stale. `go.mod` ignores the app folders.
 
 ```
-go.mod  sqlc.yaml  Makefile  docker-compose.yml
+go.mod  Makefile  docker-compose.yml
 api/
   openapi.yaml         # REST contract (source for the TS client)
 cmd/
@@ -142,7 +142,7 @@ internal/
   billing/             # quotes, invoices, line items, payments, numbering
     domain/            # entities, value objects, rules (no I/O)
     app/               # use cases / application services
-    infra/             # sqlc repositories
+    infra/             # pgx repositories
   files/               # S3, signed URLs
   audit/
   platform/            # db tx + tenant ctx, auth, errors, logging, config
@@ -151,7 +151,6 @@ internal/
     mcp/               # MCP tools -> app services
   leaktest/            # cross-tenant leak suite
 migrations/            # goose
-queries/               # sqlc .sql files per context
 db/                    # cluster bootstrap (roles, database)
 config/brand.json      # neutral development brand (real brands are supplied per deployment)
 console/               # workspace app for users (TanStack Start BFF), own generated client
@@ -325,7 +324,7 @@ Computed in the domain layer from line items (subtotal, discounts, total, amount
 
 ## 14. Build order (milestones)
 
-**M0: Foundation** — monorepo, Go skeleton, config, slog, `platform/` (tenant tx, errors, context), goose + sqlc setup, DB roles, identity (users, workspaces, memberships), auth provider wired, RLS on first tables, cross-tenant leak test harness in CI.
+**M0: Foundation** — monorepo, Go skeleton, config, slog, `platform/` (tenant tx, errors, context), goose setup, DB roles, identity (users, workspaces, memberships), auth provider wired, RLS on first tables, cross-tenant leak test harness in CI.
 
 **M1: Core billing** — clients, items, quotes, invoices, line items (with serial/warranty), payments, numbering, status history, totals in domain, REST endpoints + OpenAPI.
 

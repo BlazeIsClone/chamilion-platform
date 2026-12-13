@@ -5,7 +5,7 @@ source of truth; this file is the short version of what must not be broken. When
 disagree, the spec wins and this file should be fixed.
 
 ## Layout
-- Go backend at the root: `cmd/`, `internal/`, `migrations/` (goose), `queries/` (sqlc),
+- Go backend at the root: `cmd/`, `internal/`, `migrations/` (goose),
   `api/openapi.yaml`. Bounded contexts in `internal/` follow `domain / app / infra`.
 - Frontends are flat, self-contained apps: `console/` (workspace app), `admin/` (super admin
   UI), `web/` (landing site). No pnpm workspace, no root `package.json`. Each app has its own
@@ -51,11 +51,16 @@ checks this automatically: follow it and catch it in review.
 - Migrations run as `app_migrate`. Giving an object to another owner (`ALTER ... OWNER TO
   app_definer`) needs that role to hold `CREATE` on the schema: grant it for the statement
   and revoke it straight after.
+- Database access is plain pgx in each context's `infra` package: the SQL sits in a
+  constant right above the method that runs it, and rows are scanned straight into domain
+  types. Use `$1` parameters for short queries and `pgx.NamedArgs` (`@name`) when there
+  are several. Select explicit columns, never `*`. Tenant-owned queries also filter on
+  `app_current_tenant()`; RLS is the second guard, not the only one.
 - Migrations are additive first; destructive cleanup ships in a later release.
 
 ## Before you finish
 ```sh
-make lint   # gofmt, go vet, golangci-lint, sqlc drift (same as CI)
+make lint   # gofmt, go vet, golangci-lint (same as CI)
 make test   # everything incl. the cross-tenant leak suite (needs Docker)
 ```
 Set `APP_TEST_LOG=1` to see server logs while debugging tests.

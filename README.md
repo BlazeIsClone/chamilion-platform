@@ -5,7 +5,7 @@ product name, domain and look come from a brand config file, never from code. Re
 [AGENTS.md](AGENTS.md) before changing anything.
 
 - Spec: [docs/spec.md](docs/spec.md) · Decisions: [docs/decisions/](docs/decisions/)
-- Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `queries/`, `api/openapi.yaml`)
+- Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `api/openapi.yaml`)
 - Frontends, each self-contained and deployed separately: [`console/`](console/) (workspace app, M2), [`admin/`](admin/) (super admin UI, later), [`web/`](web/) (landing site, later)
 
 ## Status: M0 (foundation)

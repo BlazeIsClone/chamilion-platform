@@ -1,3 +1,4 @@
+// Package infra writes audit entries with plain pgx.
 package infra
 
 import (
@@ -8,9 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/blazeisclone/chamilion-platform/internal/audit"
-	"github.com/blazeisclone/chamilion-platform/internal/audit/infra/sqlcgen"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
+
+const insertAuditSQL = `
+INSERT INTO audit_log (actor_type, actor_id, tenant_id, action, target_type, target_id,
+                       source, request_id, metadata)
+VALUES (@actor_type, @actor_id, app_current_tenant(), @action, @target_type, @target_id,
+        @source, @request_id, @metadata)`
 
 // Write appends an audit entry inside tx. The tenant comes from app.tenant_id (RLS
 // enforces it), the actor from the request context.
@@ -23,19 +29,17 @@ func Write(ctx context.Context, tx pgx.Tx, e audit.Entry) error {
 	if err != nil {
 		return err
 	}
-	actor := reqctx.UserID(ctx)
-	actorType := "user"
-	if actor == uuid.Nil {
-		actorType = "system"
+	// No user in the context means the system acted (e.g. a background job).
+	actorType := "system"
+	var actorID *uuid.UUID // NULL for system actions
+	if id := reqctx.UserID(ctx); id != uuid.Nil {
+		actorType, actorID = "user", &id
 	}
-	return sqlcgen.New(tx).InsertAudit(ctx, sqlcgen.InsertAuditParams{
-		ActorType:  actorType,
-		ActorID:    uuid.NullUUID{UUID: actor, Valid: actor != uuid.Nil},
-		Action:     e.Action,
-		TargetType: e.TargetType,
-		TargetID:   e.TargetID,
-		Source:     string(reqctx.SourceOf(ctx)),
-		RequestID:  reqctx.RequestID(ctx),
-		Metadata:   raw,
+	_, err = tx.Exec(ctx, insertAuditSQL, pgx.NamedArgs{
+		"actor_type": actorType, "actor_id": actorID, "action": e.Action,
+		"target_type": e.TargetType, "target_id": e.TargetID,
+		"source": string(reqctx.SourceOf(ctx)), "request_id": reqctx.RequestID(ctx),
+		"metadata": raw,
 	})
+	return err
 }
