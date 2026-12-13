@@ -8,12 +8,13 @@ product name, domain and look come from a brand config file, never from code. Re
 - Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `api/openapi.yaml`)
 - Frontends, each self-contained and deployed separately: [`console/`](console/) (workspace app, M2), [`admin/`](admin/) (super admin UI, later), [`web/`](web/) (landing site, later)
 
-## Status: M0 (foundation)
+## Status: M1 (core billing)
 - Postgres roles: `app_migrate` (owner), `app_rw` (API, subject to RLS), `app_admin` (cross-tenant reads, audited), `app_definer` (owns the few allowlisted SECURITY DEFINER functions)
 - Identity: users, workspaces, memberships, invites, roles and permissions, last-owner protection
 - Every table app_rw can reach has `FORCE ROW LEVEL SECURITY`; policies fail closed when no tenant is set
 - `platform/`: config, brand, request context, a single error type, slog JSON logs (request_id, workspace_id, user_id, source on every line), `WithTenantTx` / `WithUserTx`, WorkOS + dev auth
-- REST: `/healthz`, `/config`, `/v1/me`, workspaces, members, invites (see `api/openapi.yaml`)
+- Billing: clients, a catalog of products and services, invoices (draft, issue, void) with serial numbers and warranties, payments that drive the status (decision 0005)
+- REST: `/healthz`, `/config`, `/v1/me`, workspaces, members, invites, clients, items, invoices, payments (see `api/openapi.yaml`)
 - Cross-tenant leak suite (`internal/leaktest`): schema guard, DB-level RLS probe, per-route attacks, and a coverage test that fails if any route lacks a leak case
 
 ## Prerequisites
@@ -58,6 +59,28 @@ api $CAROL $A localhost:8080/v1/workspace
 # alice can't demote herself, the last owner: 409
 ALICE_ID=$(api $ALICE "" localhost:8080/v1/me | jq -r .user.id)
 api $ALICE $A -X PATCH localhost:8080/v1/workspace/members/$ALICE_ID -d '{"role":"admin"}'
+```
+
+## Demo (M1)
+Continuing in the same shell: bob (staff) bills a customer, alice records the payment.
+Amounts are minor units, so `2500000` is 25,000.00.
+```sh
+C=$(api $BOB $A -X POST localhost:8080/v1/clients -d '{"name":"Nimal Perera","phone":"+94 77 123 4567"}' | jq -r .id)
+I=$(api $BOB $A -X POST localhost:8080/v1/items -d '{"kind":"product","name":"1TB SSD","unit_price":2500000,"default_warranty_months":12}' | jq -r .id)
+
+# a draft: the SSD line takes its price and warranty from the catalog
+INV=$(api $BOB $A -X POST localhost:8080/v1/invoices -d "{\"client_id\":\"$C\",\"lines\":[{\"item_id\":\"$I\",\"quantity\":2,\"serial_number\":\"S3Z9NB0K\"},{\"name\":\"Installation\",\"quantity\":1,\"unit_price\":250000}]}" | jq -r .id)
+
+# issue: number INV-00001 (the workspace prefix), bill-to snapshot, warranty expiry
+api $BOB $A -X POST localhost:8080/v1/invoices/$INV/issue | jq '{number, status, total, lines: [.lines[] | {name, amount, warranty_expires_on}]}'
+
+# issued invoices are locked: 409
+api $BOB $A -X PUT localhost:8080/v1/invoices/$INV -d '{"notes":"changed"}'
+
+# more than the balance is refused (409); a part payment, then the rest
+api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":9999999,"method":"cash"}'
+api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":2000000,"method":"cash"}' | jq '{status, paid, balance}'
+api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":3250000,"method":"bank_transfer","reference":"TRX-1"}' | jq '{status, paid, balance}'
 ```
 
 ## Branding

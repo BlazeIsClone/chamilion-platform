@@ -84,6 +84,83 @@ var leakCases = []leakCase{
 			return []attack{{name: "B's invite id via own workspace", c: f.alice,
 				path: "/v1/workspace/invites/" + f.daveInviteID.String(), want: []int{404}}}
 		}},
+	{method: "GET", pattern: "/v1/clients", pathForB: static("/v1/clients"), attacks: ownList("/v1/clients")},
+	{method: "POST", pattern: "/v1/clients", pathForB: static("/v1/clients"), body: map[string]any{"name": "pwned"}},
+	{method: "GET", pattern: "/v1/clients/{clientId}", pathForB: clientB, attacks: viaOwn(clientB, nil)},
+	{method: "PATCH", pattern: "/v1/clients/{clientId}", pathForB: clientB, body: map[string]any{"name": "pwned"},
+		attacks: viaOwn(clientB, map[string]any{"name": "pwned"})},
+
+	{method: "GET", pattern: "/v1/items", pathForB: static("/v1/items"), attacks: ownList("/v1/items")},
+	{method: "POST", pattern: "/v1/items", pathForB: static("/v1/items"),
+		body: map[string]any{"kind": "service", "name": "pwned", "unit_price": 1}},
+	{method: "GET", pattern: "/v1/items/{itemId}", pathForB: itemB, attacks: viaOwn(itemB, nil)},
+	{method: "PATCH", pattern: "/v1/items/{itemId}", pathForB: itemB, body: map[string]any{"unit_price": 1},
+		attacks: viaOwn(itemB, map[string]any{"unit_price": 1})},
+
+	{method: "GET", pattern: "/v1/invoices", pathForB: static("/v1/invoices"), attacks: func(f *fixture) []attack {
+		return []attack{
+			{name: "own list excludes B", c: f.alice, path: "/v1/invoices", want: []int{200}},
+			{name: "filter by B's client", c: f.alice, path: "/v1/invoices?client_id=" + f.clientB.String(), want: []int{200}},
+		}
+	}},
+	{method: "POST", pattern: "/v1/invoices", pathForB: static("/v1/invoices"), body: map[string]any{"notes": "pwned"},
+		attacks: func(f *fixture) []attack {
+			return []attack{
+				{name: "own invoice for B's client", c: f.alice, path: "/v1/invoices",
+					body: map[string]any{"client_id": f.clientB}, want: []int{422}},
+				{name: "own invoice with B's item", c: f.alice, path: "/v1/invoices",
+					body: map[string]any{"lines": []map[string]any{{"item_id": f.itemB, "quantity": 1}}}, want: []int{422}},
+			}
+		}},
+	{method: "GET", pattern: "/v1/invoices/{invoiceId}", pathForB: issuedB, attacks: func(f *fixture) []attack {
+		return []attack{
+			{name: "B's draft via own workspace", c: f.alice, path: "/v1/invoices/" + f.draftB.String(), want: []int{404}},
+			{name: "B's issued via own workspace", c: f.alice, path: "/v1/invoices/" + f.issuedB.String(), want: []int{404}},
+		}
+	}},
+	{method: "PUT", pattern: "/v1/invoices/{invoiceId}", pathForB: draftB, body: map[string]any{"notes": "pwned"},
+		attacks: viaOwn(draftB, map[string]any{"notes": "pwned"})},
+	{method: "DELETE", pattern: "/v1/invoices/{invoiceId}", pathForB: draftB, attacks: viaOwn(draftB, nil)},
+	{method: "POST", pattern: "/v1/invoices/{invoiceId}/issue", pathForB: func(f *fixture) string { return draftB(f) + "/issue" },
+		attacks: func(f *fixture) []attack {
+			return []attack{{name: "B's draft via own workspace", c: f.alice, path: draftB(f) + "/issue", want: []int{404}}}
+		}},
+	{method: "POST", pattern: "/v1/invoices/{invoiceId}/void", pathForB: func(f *fixture) string { return issuedB(f) + "/void" },
+		attacks: func(f *fixture) []attack {
+			return []attack{{name: "B's invoice via own workspace", c: f.alice, path: issuedB(f) + "/void", want: []int{404}}}
+		}},
+	{method: "POST", pattern: "/v1/invoices/{invoiceId}/payments",
+		pathForB: func(f *fixture) string { return issuedB(f) + "/payments" },
+		body:     map[string]any{"amount": 1, "method": "cash"},
+		attacks: func(f *fixture) []attack {
+			return []attack{{name: "B's invoice via own workspace", c: f.alice, path: issuedB(f) + "/payments",
+				body: map[string]any{"amount": 1, "method": "cash"}, want: []int{404}}}
+		}},
+	{method: "DELETE", pattern: "/v1/invoices/{invoiceId}/payments/{paymentId}", pathForB: paymentB,
+		attacks: func(f *fixture) []attack {
+			return []attack{{name: "B's payment via own workspace", c: f.alice, path: paymentB(f), want: []int{404}}}
+		}},
+}
+
+func clientB(f *fixture) string  { return "/v1/clients/" + f.clientB.String() }
+func itemB(f *fixture) string    { return "/v1/items/" + f.itemB.String() }
+func draftB(f *fixture) string   { return "/v1/invoices/" + f.draftB.String() }
+func issuedB(f *fixture) string  { return "/v1/invoices/" + f.issuedB.String() }
+func paymentB(f *fixture) string { return issuedB(f) + "/payments/" + f.paymentB.String() }
+
+func ownList(path string) func(*fixture) []attack {
+	return func(f *fixture) []attack {
+		return []attack{
+			{name: "own list excludes B", c: f.alice, path: path, want: []int{200}},
+			{name: "own search for B's name", c: f.alice, path: path + "?q=Bravo&archived=true", want: []int{200}},
+		}
+	}
+}
+
+func viaOwn(pathOf func(*fixture) string, body any) func(*fixture) []attack {
+	return func(f *fixture) []attack {
+		return []attack{{name: "B's id via own workspace", c: f.alice, path: pathOf(f), body: body, want: []int{404}}}
+	}
 }
 
 func key(method, pattern string) string { return method + " " + pattern }

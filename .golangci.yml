@@ -22,6 +22,12 @@ linters:
             # per context
             - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/infra
               desc: app depends on its own ports; infra implements them
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/clients/infra
+              desc: app depends on its own ports; infra implements them
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/catalog/infra
+              desc: app depends on its own ports; infra implements them
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/billing/infra
+              desc: app depends on its own ports; infra implements them
 
         platform-knows-no-context:
           files: ["**/internal/platform/**"]
@@ -30,6 +36,12 @@ linters:
               desc: platform is shared infrastructure and must not depend on adapters
             # per context
             - pkg: github.com/blazeisclone/chamilion-platform/internal/identity
+              desc: platform must not depend on a bounded context
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/clients
+              desc: platform must not depend on a bounded context
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/catalog
+              desc: platform must not depend on a bounded context
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/billing
               desc: platform must not depend on a bounded context
 
         # per context: other contexts may use identity only through its published API.
@@ -48,3 +60,39 @@ linters:
               desc: use the published API github.com/blazeisclone/chamilion-platform/internal/identity
             - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/infra
               desc: use the published API github.com/blazeisclone/chamilion-platform/internal/identity
+
+        # per context: clients has no published API yet; others reach it through ports wired in cmd/api.
+        clients-internals:
+          files:
+            - "**/internal/**"
+            - "!**/internal/clients/**"
+            - "!**/internal/transport/**"
+            - "!**/internal/leaktest/**"
+            - "!**/internal/testdb/**"
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/clients
+              desc: clients is reached only through ports that cmd/api wires
+
+        # per context: catalog has no published API yet; others reach it through ports wired in cmd/api.
+        catalog-internals:
+          files:
+            - "**/internal/**"
+            - "!**/internal/catalog/**"
+            - "!**/internal/transport/**"
+            - "!**/internal/leaktest/**"
+            - "!**/internal/testdb/**"
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/catalog
+              desc: catalog is reached only through ports that cmd/api wires
+
+        # per context: billing has no published API yet; others reach it through ports wired in cmd/api.
+        billing-internals:
+          files:
+            - "**/internal/**"
+            - "!**/internal/billing/**"
+            - "!**/internal/transport/**"
+            - "!**/internal/leaktest/**"
+            - "!**/internal/testdb/**"
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/billing
+              desc: billing is reached only through ports that cmd/api wires

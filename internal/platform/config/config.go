@@ -23,6 +23,9 @@ type Config struct {
 	WorkOSIssuer   string `envconfig:"WORKOS_ISSUER"`
 
 	InviteTTL time.Duration `envconfig:"INVITE_TTL" default:"168h"`
+
+	// One calendar per deployment for the MVP: it decides "today" for issue dates and overdue.
+	TimeZone string `envconfig:"TIMEZONE" default:"Asia/Colombo"`
 }
 
 func Load() (Config, error) {
@@ -34,6 +37,9 @@ func Load() (Config, error) {
 }
 
 func (c Config) Validate() error {
+	if _, err := time.LoadLocation(c.TimeZone); err != nil {
+		return fmt.Errorf("APP_TIMEZONE: %w", err)
+	}
 	switch c.AuthMode {
 	case "dev":
 		if c.Env == "production" || c.Env == "staging" {

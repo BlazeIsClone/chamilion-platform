@@ -24,6 +24,14 @@ tags:
     description: Workspace members and their roles
   - name: invites
     description: Invite people to a workspace and accept invites
+  - name: clients
+    description: The workspace's customers
+  - name: items
+    description: Catalog of products and services with default prices and warranties
+  - name: invoices
+    description: Draft, issue and void invoices
+  - name: payments
+    description: Record payments against issued invoices
 
 paths:
   /healthz:
@@ -298,6 +306,378 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /v1/clients:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [clients]
+      operationId: listClients
+      summary: List clients by name, at most 500
+      parameters:
+        - { name: q, in: query, description: "Matches name, email or phone", schema: { type: string } }
+        - { name: archived, in: query, description: Include archived clients, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Client" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [clients]
+      operationId: createClient
+      summary: Create a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: "#/components/schemas/ClientInput" }]
+              required: [name]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/clients/{clientId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - { name: clientId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [clients]
+      operationId: getClient
+      summary: Get a client
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [clients]
+      operationId: updateClient
+      summary: Update a client. Omitted fields are kept; archived archives or restores it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClientInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/items:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [items]
+      operationId: listItems
+      summary: List catalog items (products and services), at most 500
+      parameters:
+        - { name: q, in: query, description: "Matches name or SKU", schema: { type: string } }
+        - { name: archived, in: query, description: Include archived items, schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [items]
+      operationId: createItem
+      summary: Create a catalog item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: "#/components/schemas/ItemInput" }]
+              required: [kind, name, unit_price]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [items]
+      operationId: getItem
+      summary: Get a catalog item
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [items]
+      operationId: updateItem
+      summary: Update a catalog item. Omitted fields are kept; null default_warranty_months removes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices, newest first, at most 500
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/InvoiceStatus" } }
+        - { name: client_id, in: query, schema: { type: string, format: uuid } }
+        - { name: overdue, in: query, description: "Only issued, unpaid invoices past their due date", schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/InvoiceSummary" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Create a draft invoice. The currency is copied from the workspace.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceDraft" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices/{invoiceId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/InvoiceID"
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Get an invoice with its lines, payments, totals and status history
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Replace a draft, lines included. Issued invoices cannot be changed (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceDraft" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [invoices]
+      operationId: deleteInvoice
+      summary: Delete a draft. Issued invoices are voided instead (409).
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices/{invoiceId}/issue:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/InvoiceID"
+    post:
+      tags: [invoices]
+      operationId: issueInvoice
+      summary: >-
+        Issue a draft: assigns the next number, copies the client's details onto the
+        invoice and fixes warranty expiry dates. Needs a client and at least one line.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                issue_date:
+                  type: string
+                  format: date
+                  description: Defaults to the draft's issue date, else today
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices/{invoiceId}/void:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/InvoiceID"
+    post:
+      tags: [invoices]
+      operationId: voidInvoice
+      summary: Void an issued invoice. Only allowed while it has no payments.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices/{invoiceId}/payments:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/InvoiceID"
+    post:
+      tags: [payments]
+      operationId: recordPayment
+      summary: Record a payment. It may not exceed the balance; the status follows the payments.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount, method]
+              properties:
+                amount: { type: integer, format: int64, minimum: 1, description: Minor units }
+                method: { $ref: "#/components/schemas/PaymentMethod" }
+                paid_on: { type: string, format: date, description: Defaults to today }
+                reference: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: The invoice with the payment recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invoices/{invoiceId}/payments/{paymentId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - $ref: "#/components/parameters/InvoiceID"
+      - { name: paymentId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [payments]
+      operationId: deletePayment
+      summary: Delete a payment recorded by mistake. The status follows the remaining payments.
+      responses:
+        "200":
+          description: The invoice without the payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -311,6 +691,11 @@ components:
       in: header
       required: true
       description: Active workspace. Must be one the caller is a member of.
+      schema: { type: string, format: uuid }
+    InvoiceID:
+      name: invoiceId
+      in: path
+      required: true
       schema: { type: string, format: uuid }
 
   responses:
@@ -404,6 +789,182 @@ components:
         link:
           type: string
           description: One-time invite link. Only returned when the invite is created.
+
+    Money:
+      type: integer
+      format: int64
+      description: Amount in minor units of the invoice currency (e.g. cents)
+
+    Client:
+      type: object
+      required: [id, name, email, phone, address, notes, archived, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        notes: { type: string }
+        archived: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ClientInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, maxLength: 254, description: Empty or a valid address }
+        phone: { type: string, maxLength: 50 }
+        address: { type: string, maxLength: 1000 }
+        notes: { type: string, maxLength: 2000 }
+        archived: { type: boolean }
+
+    ItemKind:
+      type: string
+      enum: [product, service]
+
+    Item:
+      type: object
+      required: [id, kind, name, sku, description, unit_price, default_warranty_months, archived, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ItemKind" }
+        name: { type: string }
+        sku: { type: string }
+        description: { type: string }
+        unit_price: { $ref: "#/components/schemas/Money" }
+        default_warranty_months: { type: [integer, "null"] }
+        archived: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ItemInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/ItemKind" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        sku: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 2000 }
+        unit_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+        default_warranty_months: { type: [integer, "null"], minimum: 0, maximum: 120 }
+        archived: { type: boolean }
+
+    InvoiceStatus:
+      type: string
+      enum: [draft, sent, partially_paid, paid, void]
+
+    PaymentMethod:
+      type: string
+      enum: [cash, bank_transfer, card, other]
+
+    InvoiceDraft:
+      type: object
+      additionalProperties: false
+      properties:
+        client_id: { type: [string, "null"], format: uuid }
+        issue_date: { type: [string, "null"], format: date }
+        due_date: { type: [string, "null"], format: date }
+        notes: { type: string, maxLength: 2000 }
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [quantity]
+            description: >-
+              With item_id, omitted name, description, unit_price and warranty_months are
+              copied from the catalog item. Without it, name and unit_price are required.
+            properties:
+              item_id: { type: [string, "null"], format: uuid }
+              name: { type: string, maxLength: 200 }
+              description: { type: string, maxLength: 2000 }
+              quantity: { type: integer, format: int64, minimum: 1, maximum: 1000000 }
+              unit_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+              serial_number: { type: string, maxLength: 100 }
+              warranty_months: { type: [integer, "null"], minimum: 0, maximum: 120 }
+
+    InvoiceSummary:
+      type: object
+      required: [id, number, status, overdue, client_id, currency, issue_date, due_date, total, paid, balance, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, description: Empty while a draft }
+        status: { $ref: "#/components/schemas/InvoiceStatus" }
+        overdue: { type: boolean }
+        client_id: { type: [string, "null"], format: uuid }
+        currency: { type: string }
+        issue_date: { type: [string, "null"], format: date }
+        due_date: { type: [string, "null"], format: date }
+        total: { $ref: "#/components/schemas/Money" }
+        paid: { $ref: "#/components/schemas/Money" }
+        balance: { $ref: "#/components/schemas/Money" }
+        created_at: { type: string, format: date-time }
+
+    Invoice:
+      allOf:
+        - $ref: "#/components/schemas/InvoiceSummary"
+        - type: object
+          required: [notes, bill_to, lines, payments, history, issued_at, voided_at, updated_at]
+          properties:
+            notes: { type: string }
+            bill_to:
+              description: The client's details as they were when the invoice was issued
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [name, email, phone, address]
+                  properties:
+                    name: { type: string }
+                    email: { type: string }
+                    phone: { type: string }
+                    address: { type: string }
+            lines:
+              type: array
+              items:
+                type: object
+                required: [id, item_id, name, description, quantity, unit_price, amount, serial_number, warranty_months, warranty_expires_on]
+                properties:
+                  id: { type: string, format: uuid }
+                  item_id: { type: [string, "null"], format: uuid }
+                  name: { type: string }
+                  description: { type: string }
+                  quantity: { type: integer, format: int64 }
+                  unit_price: { $ref: "#/components/schemas/Money" }
+                  amount: { $ref: "#/components/schemas/Money" }
+                  serial_number: { type: string }
+                  warranty_months: { type: [integer, "null"] }
+                  warranty_expires_on: { type: [string, "null"], format: date }
+            payments:
+              type: array
+              items:
+                type: object
+                required: [id, amount, method, paid_on, reference, created_by, created_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  amount: { $ref: "#/components/schemas/Money" }
+                  method: { $ref: "#/components/schemas/PaymentMethod" }
+                  paid_on: { type: string, format: date }
+                  reference: { type: string }
+                  created_by: { type: string, format: uuid }
+                  created_at: { type: string, format: date-time }
+            history:
+              type: array
+              items:
+                type: object
+                required: [from, to, actor_id, source, note, created_at]
+                properties:
+                  from: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/InvoiceStatus" }] }
+                  to: { $ref: "#/components/schemas/InvoiceStatus" }
+                  actor_id: { type: [string, "null"], format: uuid }
+                  source: { type: string }
+                  note: { type: string }
+                  created_at: { type: string, format: date-time }
+            issued_at: { type: [string, "null"], format: date-time }
+            voided_at: { type: [string, "null"], format: date-time }
+            updated_at: { type: string, format: date-time }
 
     Brand:
       type: object

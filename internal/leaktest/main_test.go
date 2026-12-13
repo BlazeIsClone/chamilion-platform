@@ -19,8 +19,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
-	"github.com/blazeisclone/chamilion-platform/internal/identity/infra"
+	billingapp "github.com/blazeisclone/chamilion-platform/internal/billing/app"
+	billinginfra "github.com/blazeisclone/chamilion-platform/internal/billing/infra"
+	catalogapp "github.com/blazeisclone/chamilion-platform/internal/catalog/app"
+	cataloginfra "github.com/blazeisclone/chamilion-platform/internal/catalog/infra"
+	clientsapp "github.com/blazeisclone/chamilion-platform/internal/clients/app"
+	clientsinfra "github.com/blazeisclone/chamilion-platform/internal/clients/infra"
+	identityapp "github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	identityinfra "github.com/blazeisclone/chamilion-platform/internal/identity/infra"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/brand"
 	"github.com/blazeisclone/chamilion-platform/internal/testdb"
@@ -51,13 +57,47 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "leaktest: database setup failed:", err)
 		os.Exit(1)
 	}
-	identity := app.NewService(infra.NewStore(env.RW), dev, 7*24*time.Hour, "http://app.test")
-	server = transport.NewServer(identity, dev, testBrand(), func(*http.Request) error { return nil })
+	server = transport.NewServer(services(), dev, testBrand(), func(*http.Request) error { return nil })
 	srv = httptest.NewServer(server.Handler())
 	code := m.Run()
 	srv.Close()
 	env.Close()
 	os.Exit(code)
+}
+
+// today is fixed so issue dates, warranty expiries and overdue checks are deterministic.
+var today = time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
+
+// testDirectory mirrors cmd/api's adapter, which lives in package main and cannot be imported.
+type testDirectory struct {
+	clients  *clientsapp.Service
+	catalog  *catalogapp.Service
+	identity *identityapp.Service
+}
+
+func (d testDirectory) Client(ctx context.Context, id uuid.UUID) (billingapp.ClientInfo, error) {
+	c, err := d.clients.Get(ctx, id)
+	return billingapp.ClientInfo{Name: c.Name, Email: c.Email, Phone: c.Phone, Address: c.Address, Archived: c.Archived}, err
+}
+
+func (d testDirectory) Item(ctx context.Context, id uuid.UUID) (billingapp.ItemInfo, error) {
+	it, err := d.catalog.Get(ctx, id)
+	return billingapp.ItemInfo{Name: it.Name, Description: it.Description, UnitPrice: it.UnitPrice,
+		DefaultWarrantyMonths: it.DefaultWarrantyMonths, Archived: it.Archived}, err
+}
+
+func (d testDirectory) Workspace(ctx context.Context) (billingapp.WorkspaceInfo, error) {
+	ws, err := d.identity.GetWorkspace(ctx)
+	return billingapp.WorkspaceInfo{Currency: ws.Currency, InvoicePrefix: ws.InvoicePrefix}, err
+}
+
+func services() transport.Services {
+	identity := identityapp.NewService(identityinfra.NewStore(env.RW), dev, 7*24*time.Hour, "http://app.test")
+	clients := clientsapp.NewService(clientsinfra.NewStore(env.RW))
+	catalog := catalogapp.NewService(cataloginfra.NewStore(env.RW))
+	billing := billingapp.NewService(billinginfra.NewStore(env.RW),
+		testDirectory{clients: clients, catalog: catalog, identity: identity}, func() time.Time { return today })
+	return transport.Services{Identity: identity, Clients: clients, Catalog: catalog, Billing: billing}
 }
 
 func needDB(t *testing.T) {

@@ -98,6 +98,10 @@ func From(err error) *Error {
 			return &Error{Kind: KindValidation, Code: "validation_failed", Message: "invalid input", Err: err}
 		case "23505":
 			return &Error{Kind: KindConflict, Code: "already_exists", Message: "already exists", Err: err}
+		case "23503":
+			// A composite (tenant_id, id) foreign key failed: the referenced row is missing or
+			// belongs to another tenant. Report it as not found so neither case is revealed.
+			return &Error{Kind: KindNotFound, Code: "not_found", Message: "referenced record not found", Err: err}
 		case "42501":
 			// RLS WITH CHECK violation or missing grant: treat as not found so we
 			// never confirm the existence of another tenant's data.

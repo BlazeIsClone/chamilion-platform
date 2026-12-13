@@ -10,8 +10,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
-	"github.com/blazeisclone/chamilion-platform/internal/identity/infra"
+	billingapp "github.com/blazeisclone/chamilion-platform/internal/billing/app"
+	billinginfra "github.com/blazeisclone/chamilion-platform/internal/billing/infra"
+	catalogapp "github.com/blazeisclone/chamilion-platform/internal/catalog/app"
+	cataloginfra "github.com/blazeisclone/chamilion-platform/internal/catalog/infra"
+	clientsapp "github.com/blazeisclone/chamilion-platform/internal/clients/app"
+	clientsinfra "github.com/blazeisclone/chamilion-platform/internal/clients/infra"
+	identityapp "github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	identityinfra "github.com/blazeisclone/chamilion-platform/internal/identity/infra"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/brand"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/config"
@@ -63,8 +69,22 @@ func run() error {
 		}
 	}
 
-	identity := app.NewService(infra.NewStore(database), verifier, cfg.InviteTTL, b.AppURL)
-	srv := transport.NewServer(identity, verifier, b, func(r *http.Request) error {
+	loc, err := time.LoadLocation(cfg.TimeZone)
+	if err != nil {
+		return err
+	}
+	today := func() time.Time {
+		y, m, d := time.Now().In(loc).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+
+	identity := identityapp.NewService(identityinfra.NewStore(database), verifier, cfg.InviteTTL, b.AppURL)
+	clients := clientsapp.NewService(clientsinfra.NewStore(database))
+	catalog := catalogapp.NewService(cataloginfra.NewStore(database))
+	billing := billingapp.NewService(billinginfra.NewStore(database),
+		directory{clients: clients, catalog: catalog, identity: identity}, today)
+	services := transport.Services{Identity: identity, Clients: clients, Catalog: catalog, Billing: billing}
+	srv := transport.NewServer(services, verifier, b, func(r *http.Request) error {
 		return database.Pool.Ping(r.Context())
 	})
 

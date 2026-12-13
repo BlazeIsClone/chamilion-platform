@@ -56,4 +56,31 @@ func decode(r *http.Request, dst any) error {
 	return nil
 }
 
+// decodeOptional is decode for endpoints whose body may be left out entirely. The length
+// is not checked up front because chunked requests do not declare one.
+func decodeOptional(r *http.Request, dst any) error {
+	dec := json.NewDecoder(io.LimitReader(r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return errs.Validation(map[string]string{"body": "invalid JSON: " + err.Error()})
+	}
+	if dec.More() {
+		return errs.Validation(map[string]string{"body": "unexpected trailing data"})
+	}
+	return nil
+}
+
 var errBadID = errors.New("bad id")
+
+type optionalInt struct {
+	Set   bool
+	Value *int
+}
+
+func (o *optionalInt) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	return json.Unmarshal(b, &o.Value)
+}
