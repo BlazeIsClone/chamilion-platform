@@ -91,7 +91,7 @@ With `make run-api` and `make run-console` running, open http://localhost:3000 (
 window shows the intended layout):
 1. Sign in as any development user, e.g. `maya`, and create a business.
 2. In Business settings, set an invoice prefix and payment details.
-3. More → Catalog → New item: a product with a price and a 36-month warranty.
+3. Catalog → New item: a product with a price and a 36-month warranty.
 4. Home → New invoice: add a new client, add the item from the catalog (set a serial
    number), add a custom line, review, Issue. The number, bill-to and warranty dates appear.
 5. Record a part payment: the invoice shows "Part paid" and Home shows the outstanding balance.

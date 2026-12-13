@@ -1,17 +1,18 @@
 import { Link } from '@tanstack/react-router'
-import { FileText, Home, Menu, Users } from 'lucide-react'
+import { FileText, Home, Menu, Package, Users } from 'lucide-react'
 
 const tabs = [
   { to: '/', label: 'Home', icon: Home, exact: true },
   { to: '/invoices', label: 'Invoices', icon: FileText, exact: false },
   { to: '/clients', label: 'Clients', icon: Users, exact: false },
+  { to: '/items', label: 'Catalog', icon: Package, exact: false },
   { to: '/more', label: 'More', icon: Menu, exact: false },
 ] as const
 
 export function BottomNav() {
   return (
     <nav className="bg-background fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid h-16 max-w-2xl grid-cols-4">
+      <ul className="mx-auto grid h-16 max-w-2xl grid-cols-5">
         {tabs.map(({ to, label, icon: Icon, exact }) => (
           <li key={to}>
             <Link

@@ -21,7 +21,7 @@ function Items() {
   })
   return (
     <>
-      <PageHeader title="Catalog" back="/more" />
+      <PageHeader title="Catalog" />
       <div className="relative p-4">
         <Search className="text-muted-foreground absolute top-7 left-7 size-5" aria-hidden />
         <TextInput type="search" className="h-11 pl-10 text-base" placeholder="Search by name or SKU" value={q} onChange={(e) => setQ(e.target.value)} />

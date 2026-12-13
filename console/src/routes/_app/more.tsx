@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronRight, LogOut, Package, Plus, Settings } from 'lucide-react'
+import { Check, ChevronRight, LogOut, Plus, Settings } from 'lucide-react'
 import brand from 'virtual:brand'
 import { api, call, storeWorkspace } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -47,10 +47,11 @@ function More() {
             </li>
           </ul>
         </section>
-        <ul className="bg-card divide-y rounded-lg border">
-          <MenuLink to="/items" icon={<Package className="size-5" />} label="Catalog" />
-          {can(w, 'workspace.update') ? <MenuLink to="/settings" icon={<Settings className="size-5" />} label="Business settings" /> : null}
-        </ul>
+        {can(w, 'workspace.update') ? (
+          <ul className="bg-card divide-y rounded-lg border">
+            <MenuLink to="/settings" icon={<Settings className="size-5" />} label="Business settings" />
+          </ul>
+        ) : null}
         <form method="post" action="/auth/logout">
           <Button type="submit" variant="outline" size="lg" className="h-12 w-full text-base">
             <LogOut /> Sign out{me.data ? ` (${me.data.user.email})` : ''}
@@ -62,7 +63,7 @@ function More() {
   )
 }
 
-function MenuLink({ to, icon, label }: { to: '/items' | '/settings'; icon: React.ReactNode; label: string }) {
+function MenuLink({ to, icon, label }: { to: '/settings'; icon: React.ReactNode; label: string }) {
   return (
     <li>
       <Link to={to} className="active:bg-accent flex items-center gap-3 px-4 py-3">

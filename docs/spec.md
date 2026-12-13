@@ -293,7 +293,7 @@ Computed in the domain layer from line items (total = sum of quantity x unit pri
 ## 11. Frontend (customer app)
 
 - Mobile-first PWA. Design for a phone in one hand first, tablet second, desktop third.
-- Bottom nav: Home (dashboard), Invoices, Clients, More. (Quotes join when they leave the deferred list.)
+- Bottom nav: Home (dashboard), Invoices, Clients, Catalog, More. (Quotes join when they leave the deferred list.)
 - Invoice create flow: client, then lines (search items or free text), then review. Should be doable with one thumb in under a minute.
 - Big tap targets, sticky primary action button, numeric keyboards for amounts.
 - Drafts tolerate flaky connections (Query persistence + retry).

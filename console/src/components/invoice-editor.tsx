@@ -461,7 +461,7 @@ function ItemPicker({ onPick, onCustom }: { onPick: (it: Item) => void; onCustom
           {list.isPending ? (
             <Loading />
           ) : list.data?.items.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">No items. Add them under More, then Catalog.</p>
+            <p className="text-muted-foreground py-6 text-center text-sm">No items yet. Add what you sell in the Catalog tab.</p>
           ) : (
             <ul className="divide-y">
               {list.data?.items.map((it) => (
