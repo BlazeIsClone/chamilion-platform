@@ -1,0 +1,442 @@
+openapi: 3.1.0
+info:
+  title: Invoice Platform API
+  version: 0.1.0
+  description: |
+    REST API for the invoicing platform. Spec-first: the TypeScript client in
+    packages/api-client is generated from this file, and a Go test fails if a
+    route exists in code but not here (or vice versa).
+
+    Tenant-scoped endpoints require the `X-Workspace-ID` header. Membership is
+    re-checked on every request; a workspace you are not a member of returns 404.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+tags:
+  - name: system
+  - name: me
+  - name: workspace
+  - name: members
+  - name: invites
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: healthz
+      summary: Liveness and database connectivity
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /config:
+    get:
+      tags: [system]
+      operationId: getConfig
+      summary: Platform brand configuration (white label)
+      security: []
+      responses:
+        "200":
+          description: Brand config for this deployment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Brand" }
+
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: Current user and the workspaces they belong to
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/workspaces:
+    post:
+      tags: [workspace]
+      operationId: createWorkspace
+      summary: Create a workspace; the caller becomes its owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, slug]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                slug: { type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" }
+                currency: { type: string, pattern: "^[A-Za-z]{3}$", default: LKR }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/invites/accept:
+    post:
+      tags: [invites]
+      operationId: acceptInvite
+      summary: Accept an invite sent to the current user's email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspace_id]
+                properties:
+                  workspace_id: { type: string, format: uuid }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /v1/workspace:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [workspace]
+      operationId: getWorkspace
+      summary: The active workspace, with the caller's role and permissions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [workspace]
+      operationId: updateWorkspace
+      summary: Update settings (admin+). Payment details need payment_details permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                currency: { type: string, pattern: "^[A-Za-z]{3}$" }
+                invoice_prefix: { type: string, pattern: "^[A-Z0-9-]{1,10}$" }
+                quote_prefix: { type: string, pattern: "^[A-Z0-9-]{1,10}$" }
+                payment_details_text: { type: string, maxLength: 2000 }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/workspace/members:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [members]
+      operationId: listMembers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Member" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/workspace/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [members]
+      operationId: changeMemberRole
+      summary: Change a member's role. Only owners grant or remove owner; the last owner is protected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "204": { description: Changed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [members]
+      operationId: removeMember
+      summary: Remove a member (or leave, when userId is yourself)
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /v1/workspace/invites:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [invites]
+      operationId: listInvites
+      summary: Open (pending) invites
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Invite" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [invites]
+      operationId: createInvite
+      summary: Invite someone by email. The response contains the one-time link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [admin, staff, viewer] }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/workspace/invites/{inviteId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+      - name: inviteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [invites]
+      operationId: revokeInvite
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    WorkspaceID:
+      name: X-Workspace-ID
+      in: header
+      required: true
+      description: Active workspace. Must be one the caller is a member of.
+      schema: { type: string, format: uuid }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [not_found, forbidden, last_owner, validation_failed] }
+            message: { type: string }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+            request_id: { type: string }
+
+    Role:
+      type: string
+      enum: [owner, admin, staff, viewer]
+
+    Me:
+      type: object
+      required: [user, workspaces]
+      properties:
+        user:
+          type: object
+          required: [id, email, name]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            name: { type: string }
+        workspaces:
+          type: array
+          items:
+            type: object
+            required: [id, name, slug, role, suspended]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              slug: { type: string }
+              role: { $ref: "#/components/schemas/Role" }
+              suspended: { type: boolean }
+
+    Workspace:
+      type: object
+      required: [id, name, slug, currency, invoice_prefix, quote_prefix, payment_details_text, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        currency: { type: string }
+        invoice_prefix: { type: string }
+        quote_prefix: { type: string }
+        payment_details_text: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        role: { $ref: "#/components/schemas/Role" }
+        permissions:
+          type: array
+          items: { type: string }
+
+    Member:
+      type: object
+      required: [user_id, email, name, role, joined_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        joined_at: { type: string, format: date-time }
+
+    Invite:
+      type: object
+      required: [id, email, role, expires_at, invited_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/Role" }
+        expires_at: { type: string, format: date-time }
+        invited_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        link:
+          type: string
+          description: One-time invite link. Only returned when the invite is created.
+
+    Brand:
+      type: object
+      required: [product_name, app_url, public_invoice_url, api_url, logo_url, favicon_url, pwa_icons, theme,
+                 support_email, email_from_name, email_from_address, legal_urls, mcp_server_name,
+                 mcp_server_description, show_platform_footer]
+      properties:
+        product_name: { type: string }
+        app_url: { type: string, format: uri }
+        public_invoice_url: { type: string, format: uri }
+        api_url: { type: string, format: uri }
+        logo_url: { type: string }
+        favicon_url: { type: string }
+        pwa_icons:
+          type: array
+          items:
+            type: object
+            required: [src, sizes, type]
+            properties:
+              src: { type: string }
+              sizes: { type: string }
+              type: { type: string }
+        theme:
+          type: object
+          required: [colors, font_family]
+          properties:
+            colors:
+              type: object
+              additionalProperties: { type: string }
+            font_family: { type: string }
+            radius: { type: string }
+        support_email: { type: string, format: email }
+        email_from_name: { type: string }
+        email_from_address: { type: string, format: email }
+        legal_urls:
+          type: object
+          required: [terms, privacy]
+          properties:
+            terms: { type: string, format: uri }
+            privacy: { type: string, format: uri }
+        mcp_server_name: { type: string }
+        mcp_server_description: { type: string }
+        show_platform_footer: { type: boolean }

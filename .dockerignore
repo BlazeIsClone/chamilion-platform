@@ -1,0 +1,8 @@
+# The API image needs only Go sources, migrations, queries and brand config.
+.git
+.github
+web
+docs
+**/node_modules
+.env
+.env.*

@@ -1,0 +1,34 @@
+{
+  "product_name": "Invoice App",
+  "app_url": "http://localhost:3000",
+  "public_invoice_url": "http://localhost:3000/i",
+  "api_url": "http://localhost:8080",
+  "logo_url": "/brand/logo.svg",
+  "favicon_url": "/brand/favicon.svg",
+  "pwa_icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "theme": {
+    "colors": {
+      "background": "oklch(1 0 0)",
+      "foreground": "oklch(0.145 0 0)",
+      "primary": "oklch(0.205 0 0)",
+      "primary-foreground": "oklch(0.985 0 0)",
+      "accent": "oklch(0.97 0 0)",
+      "accent-foreground": "oklch(0.205 0 0)"
+    },
+    "font_family": "Inter, system-ui, sans-serif",
+    "radius": "0.625rem"
+  },
+  "support_email": "support@example.com",
+  "email_from_name": "Invoice App",
+  "email_from_address": "no-reply@example.com",
+  "legal_urls": {
+    "terms": "http://localhost:3000/legal/terms",
+    "privacy": "http://localhost:3000/legal/privacy"
+  },
+  "mcp_server_name": "invoice-app",
+  "mcp_server_description": "Create and manage quotes, invoices and payments for your workspace.",
+  "show_platform_footer": true
+}
