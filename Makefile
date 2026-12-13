@@ -1,11 +1,8 @@
-# Developer entry points. Run from the repo root.
-SHELL := /bin/bash
--include .env
-export
+# Developer entry points. Run from the repo root; `make` lists targets.
+# Multi-step logic lives in scripts/ so CI runs exactly the same commands.
 
-MIGRATE_URL ?= $(APP_MIGRATE_DATABASE_URL)
-
-.PHONY: help up down migrate migrate-down migrate-status sqlc sqlc-check test test-short lint run-api devtoken check-brand
+.DEFAULT_GOAL := help
+.PHONY: help up down migrate migrate-down migrate-status sqlc sqlc-check lint test test-short run-api devtoken check-brand api-client
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -17,13 +14,13 @@ down: ## Stop local services
 	docker compose down
 
 migrate: ## Apply migrations as app_migrate
-	go tool goose -dir migrations postgres "$(MIGRATE_URL)" up
+	@./scripts/migrate.sh up
 
 migrate-down: ## Roll back the last migration
-	go tool goose -dir migrations postgres "$(MIGRATE_URL)" down
+	@./scripts/migrate.sh down
 
 migrate-status: ## Show migration status
-	go tool goose -dir migrations postgres "$(MIGRATE_URL)" status
+	@./scripts/migrate.sh status
 
 sqlc: ## Regenerate sqlc code
 	go tool sqlc generate
@@ -31,20 +28,24 @@ sqlc: ## Regenerate sqlc code
 sqlc-check: ## Fail if generated sqlc code is stale
 	go tool sqlc diff
 
+api-client: ## Regenerate frontend API clients from api/openapi.yaml
+	@./scripts/gen-api-client.sh
+
+lint: ## gofmt, go vet, golangci-lint, sqlc drift (same as CI)
+	@./scripts/lint.sh
+
 test: ## All tests incl. DB + cross-tenant leak suite (needs Docker or APP_TEST_DATABASE_URL)
-	go test -race -count=1 ./...
+	@./scripts/test.sh
 
 test-short: ## Unit tests only (no database)
-	go test -short ./...
-
-lint: ## go vet + gofmt check
-	go vet ./... && test -z "$$(gofmt -l .)"
+	@./scripts/test.sh --short
 
 run-api: ## Run the API with settings from .env
-	go run ./cmd/api
+	@./scripts/run-api.sh
 
+# AS is also make's built-in assembler variable (default "as"): only honor a user-supplied value.
 devtoken: ## Mint a dev bearer token: make devtoken AS=alice
-	@go run ./cmd/devtoken -user "$(AS)"
+	@./scripts/devtoken.sh "$(if $(filter command line environment,$(origin AS)),$(AS))"
 
 check-brand: ## Fail if a brand name leaks outside config/brands (BRAND_DENYLIST=...)
-	./scripts/check-brand.sh
+	@./scripts/check-brand.sh

@@ -3,15 +3,12 @@
 # The denylist is NOT stored in the repo (that would itself be a violation): pass it via
 # BRAND_DENYLIST, comma-separated, e.g. BRAND_DENYLIST="acme,acmecorp". In CI it comes
 # from the repository variable of the same name.
-set -euo pipefail
+source "$(dirname "$0")/lib.sh"
 
 if [[ -z "${BRAND_DENYLIST:-}" ]]; then
   echo "check-brand: BRAND_DENYLIST is empty; set it (CI: repository variable BRAND_DENYLIST)" >&2
   exit 2
 fi
-
-root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-cd "$root"
 
 status=0
 IFS=',' read -ra terms <<< "$BRAND_DENYLIST"
