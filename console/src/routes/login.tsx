@@ -2,7 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import brand from 'virtual:brand'
-import { Button } from '@/components/ui/button'
+import { cn } from 'cn'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { FieldRow, TextInput } from '@/components/fields'
 import { Loading } from '@/components/common'
 
@@ -41,9 +42,9 @@ function Login() {
           </Button>
         </form>
       ) : (
-        <Button asChild size="lg" className="h-12 text-base">
-          <a href="/auth/login">Continue</a>
-        </Button>
+        <a href="/auth/login" className={cn(buttonVariants({ size: 'lg' }), 'h-12 text-base')}>
+          Continue
+        </a>
       )}
       <p className="text-muted-foreground text-center text-xs">
         <a href={brand.legal_urls.terms} className="underline">

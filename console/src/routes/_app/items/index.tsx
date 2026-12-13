@@ -3,7 +3,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { api, call, ws } from '@/api/client'
-import { Button } from '@/components/ui/button'
+import { cn } from 'cn'
+import { buttonVariants } from '@/components/ui/button'
 import { Empty, ErrorNote, Loading, PageHeader, StickyAction } from '@/components/common'
 import { TextInput } from '@/components/fields'
 import { formatMoney } from '@/lib/money'
@@ -55,11 +56,9 @@ function Items() {
       )}
       {can(w, 'billing.write') ? (
         <StickyAction>
-          <Button asChild size="lg" className="h-12 flex-1 text-base">
-            <Link to="/items/new">
-              <Plus /> New item
-            </Link>
-          </Button>
+          <Link to="/items/new" className={cn(buttonVariants({ size: 'lg' }), 'h-12 flex-1 text-base')}>
+            <Plus /> New item
+          </Link>
         </StickyAction>
       ) : null}
     </>

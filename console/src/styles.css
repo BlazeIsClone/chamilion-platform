@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* Defaults only: the root route overrides these with the platform brand's theme. */
 :root {

@@ -428,6 +428,7 @@ function ClientStep({ selected, onPick }: { selected: string | null; onPick: (c:
   const qc = useQueryClient()
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
   const list = useQuery({
     queryKey: keys.clients(w.id, q),
     queryFn: () => call(api.GET('/v1/clients', { params: { header: ws(w.id), query: { q } } })),
@@ -466,7 +467,7 @@ function ClientStep({ selected, onPick }: { selected: string | null; onPick: (c:
         </ul>
       )}
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent>
+        <DialogContent initialFocus={nameRef}>
           <DialogHeader>
             <DialogTitle>New client</DialogTitle>
           </DialogHeader>
@@ -478,7 +479,7 @@ function ClientStep({ selected, onPick }: { selected: string | null; onPick: (c:
             }}
           >
             <FieldRow id="new-client-name" label="Name" error={create.error instanceof ApiError ? create.error.fields.name : undefined}>
-              <TextInput id="new-client-name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+              <TextInput id="new-client-name" ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} required />
             </FieldRow>
             <FieldRow id="new-client-phone" label="Phone">
               <TextInput id="new-client-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />

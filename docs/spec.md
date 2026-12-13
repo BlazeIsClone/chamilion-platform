@@ -112,7 +112,7 @@ Rules:
 | Data | TanStack Query (with persistence for offline-tolerant drafts) |
 | Routing | TanStack Router (file-based, type-safe search params for filters) |
 | Forms | TanStack Form + Zod |
-| UI | Tailwind + shadcn/ui |
+| UI | Tailwind + shadcn/ui on Base UI (`base-vega` style); links styled with `buttonVariants`, not wrapped in Button |
 | API client | Generated from OpenAPI (`openapi-typescript` + `openapi-fetch`) |
 | PWA | Manifest from the brand file + a small hand-written service worker (see decision 0006) |
 

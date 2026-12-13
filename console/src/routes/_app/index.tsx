@@ -2,7 +2,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { api, call, ws } from '@/api/client'
-import { Button } from '@/components/ui/button'
+import { cn } from 'cn'
+import { buttonVariants } from '@/components/ui/button'
 import { Empty, ErrorNote, Loading, PageHeader, StickyAction } from '@/components/common'
 import { InvoiceRow } from '@/components/invoice-row'
 import { useClientNames } from '@/lib/clients'
@@ -73,11 +74,9 @@ function Dashboard() {
       </div>
       {can(w, 'billing.write') ? (
         <StickyAction>
-          <Button asChild size="lg" className="h-12 flex-1 text-base">
-            <Link to="/invoices/new">
-              <Plus /> New invoice
-            </Link>
-          </Button>
+          <Link to="/invoices/new" className={cn(buttonVariants({ size: 'lg' }), 'h-12 flex-1 text-base')}>
+            <Plus /> New invoice
+          </Link>
         </StickyAction>
       ) : null}
     </>

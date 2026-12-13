@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Check, Pencil, Trash2, Wallet } from 'lucide-react'
 import { z } from 'zod'
 import { api, call, ws, type Invoice } from '@/api/client'
-import { Button } from '@/components/ui/button'
+import { cn } from 'cn'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ErrorNote, Loading, PageHeader, StatusBadge, StickyAction } from '@/components/common'
@@ -207,11 +208,9 @@ function InvoicePage() {
 
       {inv.status === 'draft' && write ? (
         <StickyAction>
-          <Button asChild variant="outline" size="lg" className="h-12 flex-1 text-base">
-            <Link to="/invoices/$invoiceId/edit" params={{ invoiceId }}>
-              <Pencil /> Edit
-            </Link>
-          </Button>
+          <Link to="/invoices/$invoiceId/edit" params={{ invoiceId }} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 flex-1 text-base')}>
+            <Pencil /> Edit
+          </Link>
           <Button size="lg" className="h-12 flex-1 text-base" disabled={issue.isPending} onClick={() => issue.mutate()}>
             <Check /> Issue
           </Button>
@@ -274,6 +273,9 @@ function PaymentDialog(props: {
   error: unknown
   onSubmit: (body: { amount: number; method: (typeof methods)[number][0]; paid_on: string; reference: string }) => void
 }) {
+  // initialFocus, not autoFocus: autoFocus runs before the dialog records the opener,
+  // so focus would not return to it on close.
+  const amountRef = useRef<HTMLInputElement>(null)
   const { open, onOpenChange, currency, balance, pending, error, onSubmit } = props
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<(typeof methods)[number][0]>('cash')
@@ -289,7 +291,7 @@ function PaymentDialog(props: {
         onOpenChange(o)
       }}
     >
-      <DialogContent>
+      <DialogContent initialFocus={amountRef}>
         <DialogHeader>
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>Balance {formatMoney(balance, currency)}</DialogDescription>
@@ -302,7 +304,7 @@ function PaymentDialog(props: {
           }}
         >
           <FieldRow id="pay-amount" label={`Amount (${currency})`} error={amount && invalid ? `Between 0 and ${formatMoney(balance, currency)}` : undefined}>
-            <MoneyInput id="pay-amount" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+            <MoneyInput id="pay-amount" ref={amountRef} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </FieldRow>
           <FieldRow id="pay-method" label="Method">
             <NativeSelect id="pay-method" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
