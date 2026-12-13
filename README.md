@@ -5,7 +5,7 @@ product name, domain and look come from `config/brands/*.json`, never from code.
 
 - Spec: [docs/spec.md](docs/spec.md) · Decisions: [docs/decisions/](docs/decisions/)
 - Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `queries/`, `api/openapi.yaml`)
-- TypeScript workspace in [`web/`](web/) (from M2)
+- Frontends, each self-contained and deployed separately: [`console/`](console/) (workspace app, M2), [`admin/`](admin/) (super admin UI, later), [`web/`](web/) (landing site, later)
 
 ## Status: M0 (foundation)
 - Postgres roles: `app_migrate` (owner), `app_rw` (API, subject to RLS), `app_admin` (cross-tenant reads, audited), `app_definer` (owns the few allowlisted SECURITY DEFINER functions)

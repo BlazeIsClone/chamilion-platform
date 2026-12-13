@@ -1,5 +1,5 @@
-# web/
+# web
 
-The TypeScript pnpm workspace: `apps/web` (customer PWA, TanStack Start), `apps/admin`
-(admin UI, later) and `packages/api-client` (generated from `../api/openapi.yaml`).
-Placeholder until M2. Run pnpm commands from this directory.
+Public landing site. Placeholder until it is scheduled. Self-contained: its own
+`package.json`, lockfile and Dockerfile, deployed on its own. White label: product name,
+copy and look come from `config/brands/`, never literals. See docs/spec.md §1a and §6.

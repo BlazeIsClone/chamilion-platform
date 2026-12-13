@@ -124,7 +124,7 @@ Pin TanStack package versions exactly. Treat upgrades as planned work.
 
 ## 6. Repo layout (monorepo)
 
-The Go backend is the core of the product and lives at the repo root (one `go.mod`). The TypeScript side is a separate pnpm workspace under `web/`, which `go.mod` ignores.
+The Go backend is the core of the product and lives at the repo root (one `go.mod`). The frontends sit beside it as flat, self-contained apps: no pnpm workspace, no root `package.json`. Each app has its own `package.json`, lockfile and Dockerfile, builds from its own folder and is deployed separately. Each generates its own API client from `api/openapi.yaml` (via its `gen:api` script, run by `make api-client`), so the spec, not a shared package, is the single source of truth; CI fails if a committed client is stale. `go.mod` ignores the app folders.
 
 ```
 go.mod  sqlc.yaml  Makefile  docker-compose.yml
@@ -154,10 +154,9 @@ migrations/            # goose
 queries/               # sqlc .sql files per context
 db/                    # cluster bootstrap (roles, database)
 config/brands/         # platform brand configs (white label)
-web/                   # pnpm workspace
-  apps/web/            # TanStack Start app (customer)
-  apps/admin/          # later: admin UI
-  packages/api-client/ # generated TS client
+console/               # workspace app for users (TanStack Start BFF), own generated client
+admin/                 # later: super admin UI
+web/                   # later: public landing site (white label: copy and look from config/brands)
 ```
 
 Each bounded context follows `domain / app / infra`. Contexts talk through app-layer interfaces, not each other's tables.
@@ -311,7 +310,7 @@ Computed in the domain layer from line items (subtotal, discounts, total, amount
 - Separate binary `cmd/admin`, separate DB role (`app_admin`), separate auth (`platform_admins` or Google Workspace SSO, MFA required). Customer tokens never work here.
 - Pilot: CLI commands only (list workspaces, inspect workspace, suspend, revoke MCP tokens, usage stats).
 - Every admin action writes to `audit_log`.
-- Later: `apps/admin` UI on its own subdomain behind Cloudflare Access or an IP allowlist; impersonation is read-only by default, time-limited, audited, with a visible banner.
+- Later: `admin/` UI, deployed separately on its own subdomain behind Cloudflare Access or an IP allowlist; impersonation is read-only by default, time-limited, audited, with a visible banner.
 
 ## 13. Cross-cutting conventions
 

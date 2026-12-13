@@ -2,6 +2,8 @@
 .git
 .github
 web
+console
+admin
 docs
 **/node_modules
 .env

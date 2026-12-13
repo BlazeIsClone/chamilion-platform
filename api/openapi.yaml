@@ -3,8 +3,8 @@ info:
   title: Invoice Platform API
   version: 0.1.0
   description: |
-    REST API for the invoicing platform. Spec-first: the TypeScript client in
-    packages/api-client is generated from this file, and a Go test fails if a
+    REST API for the invoicing platform. Spec-first: each frontend app generates
+    its own TypeScript client from this file, and a Go test fails if a
     route exists in code but not here (or vice versa).
 
     Tenant-scoped endpoints require the `X-Workspace-ID` header. Membership is
