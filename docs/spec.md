@@ -137,6 +137,7 @@ cmd/
   devtoken/            # dev-only token minter
 internal/
   identity/            # users, workspaces, memberships, invites, roles
+    identity.go        # published API (roles, permissions, Require)
   clients/
   catalog/             # items
   billing/             # quotes, invoices, line items, payments, numbering
@@ -144,8 +145,7 @@ internal/
     app/               # use cases / application services
     infra/             # pgx repositories
   files/               # S3, signed URLs
-  audit/
-  platform/            # db tx + tenant ctx, auth, errors, logging, config
+  platform/            # db tx + tenant ctx, audit, auth, errors, logging, config
   transport/
     http/              # REST handlers, middleware
     mcp/               # MCP tools -> app services
@@ -158,7 +158,7 @@ admin/                 # later: super admin UI
 web/                   # later: public landing site (white label: copy and look from the brand config)
 ```
 
-Each bounded context follows `domain / app / infra`. Contexts talk through app-layer interfaces, not each other's tables.
+Each bounded context follows `domain / app / infra` plus a root package as its published API. Contexts talk only through published APIs and consumer-defined interfaces, never each other's tables; depguard enforces the boundaries. See `docs/decisions/0004-backend-structure.md`.
 
 ## 7. Multi-tenancy (critical, get this right first)
 

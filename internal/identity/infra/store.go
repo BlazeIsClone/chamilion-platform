@@ -9,10 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/blazeisclone/chamilion-platform/internal/audit"
-	auditinfra "github.com/blazeisclone/chamilion-platform/internal/audit/infra"
 	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
 	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/audit"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/db"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
@@ -255,5 +254,5 @@ func (r *repo) AcceptInvite(ctx context.Context, tokenHash []byte) (uuid.UUID, e
 }
 
 func (r *repo) Audit(ctx context.Context, e audit.Entry) error {
-	return auditinfra.Write(ctx, r.tx, e)
+	return audit.Write(ctx, r.tx, e)
 }

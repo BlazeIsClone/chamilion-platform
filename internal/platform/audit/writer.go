@@ -1,4 +1,4 @@
-package infra
+package audit
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/blazeisclone/chamilion-platform/internal/audit"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
@@ -18,7 +17,7 @@ VALUES (@actor_type, @actor_id, app_current_tenant(), @action, @target_type, @ta
         @source, @request_id, @metadata)`
 
 // The tenant comes from app.tenant_id, which RLS enforces, so it cannot be passed in.
-func Write(ctx context.Context, tx pgx.Tx, e audit.Entry) error {
+func Write(ctx context.Context, tx pgx.Tx, e Entry) error {
 	meta := e.Metadata
 	if meta == nil {
 		meta = map[string]any{}

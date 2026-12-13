@@ -12,8 +12,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/blazeisclone/chamilion-platform/internal/audit"
+	"github.com/blazeisclone/chamilion-platform/internal/identity"
 	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/audit"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
@@ -30,13 +31,6 @@ type Service struct {
 func NewService(store Store, verifier auth.Verifier, inviteTTL time.Duration, appURL string) *Service {
 	return &Service{store: store, verifier: verifier, inviteTTL: inviteTTL,
 		appURL: strings.TrimRight(appURL, "/"), now: time.Now}
-}
-
-func Require(ctx context.Context, p domain.Permission) error {
-	if !domain.Role(reqctx.Role(ctx)).Can(p) {
-		return errs.Forbidden("forbidden", "your role does not allow this action")
-	}
-	return nil
 }
 
 // Creates the local user on first sight: the identity provider is the source of truth.
@@ -137,7 +131,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, in domain.WorkspaceInput)
 }
 
 func (s *Service) GetWorkspace(ctx context.Context) (domain.Workspace, error) {
-	if err := Require(ctx, domain.PermWorkspaceRead); err != nil {
+	if err := identity.Require(ctx, domain.PermWorkspaceRead); err != nil {
 		return domain.Workspace{}, err
 	}
 	var ws domain.Workspace
@@ -151,7 +145,7 @@ func (s *Service) GetWorkspace(ctx context.Context) (domain.Workspace, error) {
 
 func (s *Service) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) (domain.Workspace, error) {
 	for _, perm := range p.RequiredPermissions() {
-		if err := Require(ctx, perm); err != nil {
+		if err := identity.Require(ctx, perm); err != nil {
 			return domain.Workspace{}, err
 		}
 	}
@@ -179,7 +173,7 @@ func (s *Service) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) 
 }
 
 func (s *Service) ListMembers(ctx context.Context) ([]domain.MemberView, error) {
-	if err := Require(ctx, domain.PermMembersRead); err != nil {
+	if err := identity.Require(ctx, domain.PermMembersRead); err != nil {
 		return nil, err
 	}
 	var ms []domain.MemberView
@@ -207,7 +201,7 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 	if _, err := domain.ParseRole(string(role)); err != nil {
 		return errs.Validation(map[string]string{"role": "unknown role"})
 	}
-	if err := Require(ctx, domain.PermMembersRead); err != nil {
+	if err := identity.Require(ctx, domain.PermMembersManage); err != nil {
 		return err
 	}
 	err := s.store.Tenant(ctx, func(r TenantRepo) error {
@@ -233,7 +227,9 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 }
 
 func (s *Service) RemoveMember(ctx context.Context, target uuid.UUID) error {
-	if err := Require(ctx, domain.PermMembersRead); err != nil {
+	// Only read here: any member may remove themselves (leave). CheckRemoval requires
+	// members.manage for removing anyone else.
+	if err := identity.Require(ctx, domain.PermMembersRead); err != nil {
 		return err
 	}
 	err := s.store.Tenant(ctx, func(r TenantRepo) error {
@@ -301,7 +297,7 @@ func (s *Service) CreateInvite(ctx context.Context, email string, role domain.Ro
 }
 
 func (s *Service) ListInvites(ctx context.Context) ([]domain.Invite, error) {
-	if err := Require(ctx, domain.PermInvitesManage); err != nil {
+	if err := identity.Require(ctx, domain.PermInvitesManage); err != nil {
 		return nil, err
 	}
 	var invs []domain.Invite
@@ -314,7 +310,7 @@ func (s *Service) ListInvites(ctx context.Context) ([]domain.Invite, error) {
 }
 
 func (s *Service) RevokeInvite(ctx context.Context, id uuid.UUID) error {
-	if err := Require(ctx, domain.PermInvitesManage); err != nil {
+	if err := identity.Require(ctx, domain.PermInvitesManage); err != nil {
 		return err
 	}
 	err := s.store.Tenant(ctx, func(r TenantRepo) error {

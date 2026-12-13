@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/blazeisclone/chamilion-platform/internal/audit"
 	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/audit"
 )
 
 type Store interface {

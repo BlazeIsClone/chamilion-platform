@@ -1,0 +1,50 @@
+version: "2"
+
+linters:
+  enable:
+    - depguard
+  settings:
+    depguard:
+      # Architecture boundaries (docs/decisions/0004-backend-structure.md). depguard matches
+      # import prefixes, so each new context adds its packages to the rules marked "per context".
+      rules:
+        domain-is-pure:
+          files: ["**/internal/*/domain/**"]
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal
+              desc: domain packages do no I/O and import nothing from the project
+
+        app-has-no-adapters:
+          files: ["**/internal/*/app/**"]
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/transport
+              desc: app services must not depend on transport adapters
+            # per context
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/infra
+              desc: app depends on its own ports; infra implements them
+
+        platform-knows-no-context:
+          files: ["**/internal/platform/**"]
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/transport
+              desc: platform is shared infrastructure and must not depend on adapters
+            # per context
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/identity
+              desc: platform must not depend on a bounded context
+
+        # per context: other contexts may use identity only through its published API.
+        # transport, leaktest and testdb are adapters and test wiring, like cmd/api.
+        identity-internals:
+          files:
+            - "**/internal/**"
+            - "!**/internal/identity/**"
+            - "!**/internal/transport/**"
+            - "!**/internal/leaktest/**"
+            - "!**/internal/testdb/**"
+          deny:
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/domain
+              desc: use the published API github.com/blazeisclone/chamilion-platform/internal/identity
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/app
+              desc: use the published API github.com/blazeisclone/chamilion-platform/internal/identity
+            - pkg: github.com/blazeisclone/chamilion-platform/internal/identity/infra
+              desc: use the published API github.com/blazeisclone/chamilion-platform/internal/identity

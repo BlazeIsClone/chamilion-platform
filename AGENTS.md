@@ -6,7 +6,8 @@ disagree, the spec wins and this file should be fixed.
 
 ## Layout
 - Go backend at the root: `cmd/`, `internal/`, `migrations/` (goose),
-  `api/openapi.yaml`. Bounded contexts in `internal/` follow `domain / app / infra`.
+  `api/openapi.yaml`. Bounded contexts in `internal/` follow `domain / app / infra`
+  plus a root package that is their published API (see decision 0004).
 - Frontends are flat, self-contained apps: `console/` (workspace app), `admin/` (super admin
   UI), `web/` (landing site). No pnpm workspace, no root `package.json`. Each app has its own
   lockfile and Dockerfile, deploys on its own, and generates its own API client from
@@ -45,7 +46,12 @@ checks this automatically: follow it and catch it in review.
   access, no tenant logic.
 
 ## Go conventions and known traps
-- `domain` packages do no I/O and import nothing from `infra` or `transport`.
+- Context boundaries (decision 0004, enforced by depguard in `make lint`): `domain` is pure
+  and imports nothing from the project; `app` imports no `infra` or `transport`; `platform`
+  imports no context; another context is used only through its root package
+  (`identity.Require`, `identity.PermBillingWrite`), never its `domain`, `app` or `infra`,
+  and never its tables. Adding a context means updating the "per context" lines in
+  `.golangci.yml`.
 - Return errors with `errs.Normalize(err)`, not `errs.From(err)`: `From` returns `*Error`,
   and a nil `*Error` returned as `error` is not nil. Use `From` only to inspect `Kind`.
 - Migrations run as `app_migrate`. Giving an object to another owner (`ALTER ... OWNER TO
