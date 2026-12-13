@@ -142,6 +142,32 @@ func (s *Server) toInvoiceDTO(inv domain.Invoice) invoiceDTO {
 	return out
 }
 
+type summaryDTO struct {
+	Drafts       int                 `json:"drafts"`
+	OverdueCount int                 `json:"overdue_count"`
+	Totals       []currencyTotalsDTO `json:"totals"`
+}
+
+type currencyTotalsDTO struct {
+	Currency      string `json:"currency"`
+	Outstanding   int64  `json:"outstanding"`
+	Overdue       int64  `json:"overdue"`
+	PaidThisMonth int64  `json:"paid_this_month"`
+}
+
+func (s *Server) getSummary(w http.ResponseWriter, r *http.Request) error {
+	sum, err := s.billing.Summary(r.Context())
+	if err != nil {
+		return err
+	}
+	out := summaryDTO{Drafts: sum.Drafts, OverdueCount: sum.OverdueCount, Totals: make([]currencyTotalsDTO, len(sum.Totals))}
+	for i, t := range sum.Totals {
+		out.Totals[i] = currencyTotalsDTO(t)
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
 func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	f := billing.ListFilter{Overdue: q.Get("overdue") == "true"}

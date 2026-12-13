@@ -149,6 +149,23 @@ func TestInvoiceLifecycle(t *testing.T) {
 	if len(list.Items) != 1 || list.Items[0].ID != inv.ID || list.Items[0].Paid != 20_000_00 {
 		t.Fatalf("overdue list: %+v", list.Items)
 	}
+	var sum struct {
+		Drafts       int `json:"drafts"`
+		OverdueCount int `json:"overdue_count"`
+		Totals       []struct {
+			Currency      string `json:"currency"`
+			Outstanding   int64  `json:"outstanding"`
+			Overdue       int64  `json:"overdue"`
+			PaidThisMonth int64  `json:"paid_this_month"`
+		} `json:"totals"`
+	}
+	b.viewer.must("GET", "/v1/summary", nil, 200, &sum)
+	if sum.OverdueCount != 1 || len(sum.Totals) != 1 {
+		t.Fatalf("summary: %+v", sum)
+	}
+	if got := sum.Totals[0]; got.Currency != "LKR" || got.Outstanding != 33_000_00 || got.Overdue != 33_000_00 || got.PaidThisMonth != 20_000_00 {
+		t.Fatalf("summary totals: %+v", got)
+	}
 	pay(33_000_00, 201)
 	if inv.Status != "paid" || inv.Balance != 0 || inv.Overdue {
 		t.Fatalf("after full payment: %+v", inv)

@@ -470,6 +470,38 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /v1/summary:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceID"
+    get:
+      tags: [invoices]
+      operationId: getSummary
+      summary: Dashboard figures; amounts are grouped by invoice currency
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drafts, overdue_count, totals]
+                properties:
+                  drafts: { type: integer }
+                  overdue_count: { type: integer }
+                  totals:
+                    type: array
+                    items:
+                      type: object
+                      required: [currency, outstanding, overdue, paid_this_month]
+                      properties:
+                        currency: { type: string }
+                        outstanding: { $ref: "#/components/schemas/Money" }
+                        overdue: { $ref: "#/components/schemas/Money" }
+                        paid_this_month: { $ref: "#/components/schemas/Money" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /v1/invoices:
     parameters:
       - $ref: "#/components/parameters/WorkspaceID"

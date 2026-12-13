@@ -47,15 +47,28 @@ func domainErr(err error) error {
 	return err
 }
 
-func (s *Service) List(ctx context.Context, f ListFilter) ([]Summary, error) {
+func (s *Service) List(ctx context.Context, f ListFilter) ([]InvoiceSummary, error) {
 	if err := identity.Require(ctx, identity.PermBillingRead); err != nil {
 		return nil, err
 	}
 	f.Today = s.today()
-	var out []Summary
+	var out []InvoiceSummary
 	err := s.store.Tenant(ctx, func(r Repo) error {
 		var err error
 		out, err = r.List(ctx, f)
+		return err
+	})
+	return out, errs.Normalize(err)
+}
+
+func (s *Service) Summary(ctx context.Context) (Summary, error) {
+	if err := identity.Require(ctx, identity.PermBillingRead); err != nil {
+		return Summary{}, err
+	}
+	var out Summary
+	err := s.store.Tenant(ctx, func(r Repo) error {
+		var err error
+		out, err = r.Summary(ctx, s.today())
 		return err
 	})
 	return out, errs.Normalize(err)

@@ -45,7 +45,7 @@ type ListFilter struct {
 	Today    time.Time
 }
 
-type Summary struct {
+type InvoiceSummary struct {
 	ID        uuid.UUID
 	Number    string
 	Status    domain.Status
@@ -58,6 +58,21 @@ type Summary struct {
 	CreatedAt time.Time
 }
 
+// Summary amounts are per currency: invoices keep the currency they were created in, so a
+// workspace that changes currency must never have its amounts added together.
+type Summary struct {
+	Drafts       int
+	OverdueCount int
+	Totals       []CurrencyTotals
+}
+
+type CurrencyTotals struct {
+	Currency      string
+	Outstanding   int64
+	Overdue       int64
+	PaidThisMonth int64
+}
+
 type Issued struct {
 	Number    string
 	Seq       int64
@@ -66,7 +81,8 @@ type Issued struct {
 }
 
 type Repo interface {
-	List(ctx context.Context, f ListFilter) ([]Summary, error)
+	List(ctx context.Context, f ListFilter) ([]InvoiceSummary, error)
+	Summary(ctx context.Context, today time.Time) (Summary, error)
 	// Get loads the invoice with its lines, payments and history. forUpdate locks the
 	// invoice row, serializing every change to one invoice.
 	Get(ctx context.Context, id uuid.UUID, forUpdate bool) (domain.Invoice, error)

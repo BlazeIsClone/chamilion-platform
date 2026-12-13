@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -42,7 +43,7 @@ WHERE i.tenant_id = app_current_tenant()
 ORDER BY i.created_at DESC, i.id
 LIMIT 500`
 
-func (r *repo) List(ctx context.Context, f app.ListFilter) ([]app.Summary, error) {
+func (r *repo) List(ctx context.Context, f app.ListFilter) ([]app.InvoiceSummary, error) {
 	var status *string
 	if f.Status != nil {
 		s := string(*f.Status)
@@ -51,12 +52,49 @@ func (r *repo) List(ctx context.Context, f app.ListFilter) ([]app.Summary, error
 	rows, _ := r.tx.Query(ctx, listInvoicesSQL, pgx.NamedArgs{
 		"status": status, "client_id": f.ClientID, "overdue": f.Overdue, "today": f.Today,
 	})
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.Summary, error) {
-		var s app.Summary
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (app.InvoiceSummary, error) {
+		var s app.InvoiceSummary
 		err := row.Scan(&s.ID, &s.Number, &s.Status, &s.ClientID, &s.Currency, &s.IssueDate, &s.DueDate,
 			&s.Total, &s.Paid, &s.CreatedAt)
 		return s, err
 	})
+}
+
+const summarySQL = `
+WITH open AS (
+  SELECT i.currency, i.status, i.due_date,
+    coalesce((SELECT sum(l.quantity * l.unit_price) FROM invoice_lines l
+              WHERE l.tenant_id = i.tenant_id AND l.invoice_id = i.id), 0)
+    - coalesce((SELECT sum(p.amount) FROM payments p
+                WHERE p.tenant_id = i.tenant_id AND p.invoice_id = i.id), 0) AS balance
+  FROM invoices i
+  WHERE i.tenant_id = app_current_tenant() AND i.status IN ('sent', 'partially_paid')
+), paid AS (
+  SELECT i.currency, sum(p.amount) AS amount
+  FROM payments p JOIN invoices i ON i.tenant_id = p.tenant_id AND i.id = p.invoice_id
+  WHERE p.tenant_id = app_current_tenant() AND p.paid_on >= date_trunc('month', @today::date)
+  GROUP BY i.currency
+), owed AS (
+  SELECT currency, sum(balance) AS outstanding,
+    coalesce(sum(balance) FILTER (WHERE due_date < @today), 0) AS overdue
+  FROM open GROUP BY currency
+)
+SELECT
+  (SELECT count(*) FROM invoices WHERE tenant_id = app_current_tenant() AND status = 'draft')::int,
+  (SELECT count(*) FROM open WHERE due_date < @today)::int,
+  coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'Currency', c.currency,
+      'Outstanding', coalesce(o.outstanding, 0),
+      'Overdue', coalesce(o.overdue, 0),
+      'PaidThisMonth', coalesce(p.amount, 0)) ORDER BY c.currency)
+    FROM (SELECT currency FROM owed UNION SELECT currency FROM paid) c
+    LEFT JOIN owed o ON o.currency = c.currency
+    LEFT JOIN paid p ON p.currency = c.currency), '[]')`
+
+func (r *repo) Summary(ctx context.Context, today time.Time) (app.Summary, error) {
+	var s app.Summary
+	err := r.tx.QueryRow(ctx, summarySQL, pgx.NamedArgs{"today": today}).Scan(&s.Drafts, &s.OverdueCount, &s.Totals)
+	return s, err
 }
 
 const getInvoiceSQL = `

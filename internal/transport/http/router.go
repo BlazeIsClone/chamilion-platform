@@ -80,6 +80,7 @@ func (s *Server) Routes() []Route {
 		{"GET", "/v1/items/{itemId}", ScopeTenant, s.getItem},
 		{"PATCH", "/v1/items/{itemId}", ScopeTenant, s.updateItem},
 
+		{"GET", "/v1/summary", ScopeTenant, s.getSummary},
 		{"GET", "/v1/invoices", ScopeTenant, s.listInvoices},
 		{"POST", "/v1/invoices", ScopeTenant, s.createInvoice},
 		{"GET", "/v1/invoices/{invoiceId}", ScopeTenant, s.getInvoice},

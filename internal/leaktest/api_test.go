@@ -97,6 +97,9 @@ var leakCases = []leakCase{
 	{method: "PATCH", pattern: "/v1/items/{itemId}", pathForB: itemB, body: map[string]any{"unit_price": 1},
 		attacks: viaOwn(itemB, map[string]any{"unit_price": 1})},
 
+	{method: "GET", pattern: "/v1/summary", pathForB: static("/v1/summary"), attacks: func(f *fixture) []attack {
+		return []attack{{name: "own summary excludes B", c: f.alice, path: "/v1/summary", want: []int{200}}}
+	}},
 	{method: "GET", pattern: "/v1/invoices", pathForB: static("/v1/invoices"), attacks: func(f *fixture) []attack {
 		return []attack{
 			{name: "own list excludes B", c: f.alice, path: "/v1/invoices", want: []int{200}},
