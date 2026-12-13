@@ -54,8 +54,8 @@ The core must work for both product sellers and service sellers.
 1. Workspaces with multiple users and roles
 2. Clients
 3. Items (product or service) with default price
-4. Quotes, convert quote to invoice in one action
-5. Invoices with line items, discounts, partial/deposit payments
+4. ~~Quotes, convert quote to invoice in one action~~ (deferred: not in the MVP, 2026-12-13)
+5. Invoices with line items and partial/deposit payments (no discounts in the MVP, 2026-12-13)
 6. Payments: record manually, attach payment slip photo
 7. Per line item: optional serial number and warranty (months, computed expiry)
 8. Invoice PDF + public shareable link (random token) + WhatsApp share (`wa.me` link)
@@ -64,7 +64,7 @@ The core must work for both product sellers and service sellers.
 11. Admin CLI (`cmd/admin`) + audit log. Admin UI comes later.
 
 ### Out of scope (do not build)
-Tax/VAT/RAMIS compliance, accounting/ledger, inventory sync, multi-currency conversion, recurring invoices, payment gateway integration, native mobile apps, WhatsApp Business API, microservices.
+Tax/VAT/RAMIS compliance, discounts, quotes (deferred), accounting/ledger, inventory sync, multi-currency conversion, recurring invoices, payment gateway integration, native mobile apps, WhatsApp Business API, microservices.
 
 ## 4. Architecture overview
 
@@ -223,20 +223,20 @@ clients(id, tenant_id, name, email, phone, address, notes, archived_at)
 items(id, tenant_id, kind ['product'|'service'], name, sku, description,
       unit_price, default_warranty_months, archived_at)
 
-quotes(id, tenant_id, number, client_id, status, issue_date, expiry_date,
-       discount, notes, converted_invoice_id, created_by, updated_by)
+invoices(id, tenant_id, number NULL, number_seq NULL, client_id, status, currency,
+         issue_date, due_date, notes, bill_to_name/email/phone/address, issued_at,
+         voided_at, created_by, updated_by)
+  -- number assigned at issue; bill_to_* snapshotted from the client at issue
 
-invoices(id, tenant_id, number, client_id, quote_id, status, issue_date,
-         due_date, discount, notes, public_token, sent_at, created_by, updated_by)
-
-line_items(id, tenant_id, parent_type ['quote'|'invoice'], parent_id,
-           item_id NULL, name, description, quantity, unit_price, line_discount,
-           serial_number NULL, warranty_months NULL, warranty_expires_at NULL,
-           position)
+invoice_lines(id, tenant_id, invoice_id, position, item_id NULL, name, description,
+              quantity, unit_price, serial_number, warranty_months NULL,
+              warranty_expires_on NULL)
   -- name/price are SNAPSHOTS, never read live from items after creation
+  -- quantity is a whole number; editable only while the invoice is a draft
 
 payments(id, tenant_id, invoice_id, amount, method ['cash'|'bank_transfer'|'card'|'other'],
-         paid_at, reference, slip_file_key NULL, created_by)
+         paid_on, reference, created_by)
+  -- slip_file_key and public_token arrive with M3; quotes and discounts are out of the MVP
 
 status_history(id, tenant_id, entity_type, entity_id, from_status, to_status,
                actor_user_id NULL, source ['ui'|'mcp'|'system'], note, created_at)
@@ -251,13 +251,14 @@ platform_admins(id, email, ...)   -- separate from users
 
 ### Statuses
 - Invoice: `draft -> sent -> partially_paid -> paid`, plus `void`. "Overdue" is DERIVED (`due_date < today AND status in (sent, partially_paid)`), not stored.
-- Quote: `draft -> sent -> accepted | declined | expired`, `accepted -> converted`.
+- Quotes are deferred (not in the MVP).
+- Lifecycle rules (editing, issuing, payments, voiding): `docs/decisions/0005-invoice-lifecycle.md`.
 
 ### Numbering
 Gapless per tenant, assigned when a document is issued (leaves draft). See `docs/decisions/0001-numbering.md`. Format: `{prefix}-{zero-padded number}`, e.g. `INV-00042`.
 
 ### Totals
-Computed in the domain layer from line items (subtotal, discounts, total, amount_paid, balance). Never trust totals from the client or from MCP input.
+Computed in the domain layer from line items (total = sum of quantity x unit price; no tax or discounts in the MVP) and payments (amount_paid, balance). Never trust totals from the client or from MCP input.
 
 ## 10. MCP server
 
@@ -326,7 +327,7 @@ Computed in the domain layer from line items (subtotal, discounts, total, amount
 
 **M0: Foundation** — monorepo, Go skeleton, config, slog, `platform/` (tenant tx, errors, context), goose setup, DB roles, identity (users, workspaces, memberships), auth provider wired, RLS on first tables, cross-tenant leak test harness in CI.
 
-**M1: Core billing** — clients, items, quotes, invoices, line items (with serial/warranty), payments, numbering, status history, totals in domain, REST endpoints + OpenAPI.
+**M1: Core billing** — clients, items, invoices, line items (with serial/warranty), payments, numbering, status history, totals in domain, REST endpoints + OpenAPI. (Quotes deferred.)
 
 **M2: Customer frontend** — TanStack Start BFF, generated client, auth flow, dashboard, CRUD screens, invoice create flow, PWA setup.
 
