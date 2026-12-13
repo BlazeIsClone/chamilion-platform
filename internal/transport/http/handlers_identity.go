@@ -33,15 +33,16 @@ type meDTO struct {
 }
 
 type workspaceDTO struct {
-	ID                 uuid.UUID `json:"id"`
-	Name               string    `json:"name"`
-	Slug               string    `json:"slug"`
-	Currency           string    `json:"currency"`
-	InvoicePrefix      string    `json:"invoice_prefix"`
-	QuotePrefix        string    `json:"quote_prefix"`
-	PaymentDetailsText string    `json:"payment_details_text"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                     uuid.UUID `json:"id"`
+	Name                   string    `json:"name"`
+	Slug                   string    `json:"slug"`
+	Currency               string    `json:"currency"`
+	InvoicePrefix          string    `json:"invoice_prefix"`
+	QuotePrefix            string    `json:"quote_prefix"`
+	PaymentDetailsText     string    `json:"payment_details_text"`
+	TrackSerialsWarranties bool      `json:"track_serials_warranties"`
+	CreatedAt              time.Time `json:"created_at"`
+	UpdatedAt              time.Time `json:"updated_at"`
 	// Role and Permissions describe the caller in this workspace, so the UI can hide actions.
 	Role        string   `json:"role,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
@@ -73,7 +74,8 @@ type listDTO[T any] struct {
 func toWorkspaceDTO(w domain.Workspace, role string) workspaceDTO {
 	d := workspaceDTO{ID: w.ID, Name: w.Name, Slug: w.Slug, Currency: w.Currency,
 		InvoicePrefix: w.InvoicePrefix, QuotePrefix: w.QuotePrefix,
-		PaymentDetailsText: w.PaymentDetailsText, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		PaymentDetailsText: w.PaymentDetailsText, TrackSerialsWarranties: w.TrackSerialsWarranties,
+		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 	if role != "" {
 		d.Role = role
 		for _, p := range domain.Role(role).Permissions() {
@@ -160,11 +162,12 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) updateWorkspace(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Name               *string `json:"name"`
-		Currency           *string `json:"currency"`
-		InvoicePrefix      *string `json:"invoice_prefix"`
-		QuotePrefix        *string `json:"quote_prefix"`
-		PaymentDetailsText *string `json:"payment_details_text"`
+		Name                   *string `json:"name"`
+		Currency               *string `json:"currency"`
+		InvoicePrefix          *string `json:"invoice_prefix"`
+		QuotePrefix            *string `json:"quote_prefix"`
+		PaymentDetailsText     *string `json:"payment_details_text"`
+		TrackSerialsWarranties *bool   `json:"track_serials_warranties"`
 	}
 	if err := decode(r, &in); err != nil {
 		return err
@@ -172,6 +175,7 @@ func (s *Server) updateWorkspace(w http.ResponseWriter, r *http.Request) error {
 	ws, err := s.identity.UpdateWorkspace(r.Context(), domain.WorkspacePatch{
 		Name: in.Name, Currency: in.Currency, InvoicePrefix: in.InvoicePrefix,
 		QuotePrefix: in.QuotePrefix, PaymentDetailsText: in.PaymentDetailsText,
+		TrackSerialsWarranties: in.TrackSerialsWarranties,
 	})
 	if err != nil {
 		return err

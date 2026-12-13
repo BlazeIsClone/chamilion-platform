@@ -57,7 +57,7 @@ The core must work for both product sellers and service sellers.
 4. ~~Quotes, convert quote to invoice in one action~~ (deferred: not in the MVP, 2026-12-13)
 5. Invoices with line items and partial/deposit payments (no discounts in the MVP, 2026-12-13)
 6. Payments: record manually, attach payment slip photo
-7. Per line item: optional serial number and warranty (months, computed expiry)
+7. Lines for any trade: decimal quantities with a unit, an optional invoice reference, and serial number plus warranty (months, computed expiry) as a per-workspace option (decision 0007, 2026-12-13)
 8. Invoice PDF + public shareable link (random token) + WhatsApp share (`wa.me` link)
 9. Dashboard: outstanding, overdue, paid this month
 10. Remote MCP server (OAuth) with draft-first tools
@@ -211,7 +211,7 @@ All money is `bigint` in minor units (cents). Currency defaults to `LKR`. All ta
 
 ```
 workspaces(id, name, slug, currency, invoice_prefix, quote_prefix, logo_key,
-           payment_details_text, created_at, ...)
+           payment_details_text, track_serials_warranties, created_at, ...)
 users(id, email, name, created_at, ...)
 memberships(user_id, workspace_id, role, created_at)  PK(user_id, workspace_id)
 workspace_invites(id, workspace_id, email, role, token_hash, expires_at, invited_by)
@@ -220,19 +220,20 @@ workspace_counters(tenant_id, kind ['invoice'|'quote'], next_value)  PK(tenant_i
 
 clients(id, tenant_id, name, email, phone, address, notes, archived_at)
 
-items(id, tenant_id, kind ['product'|'service'], name, sku, description,
-      unit_price, default_warranty_months, archived_at)
+items(id, tenant_id, kind ['product'|'service'], name, sku, description, unit,
+      unit_price, default_warranty_months, tracks_serial, archived_at)
 
 invoices(id, tenant_id, number NULL, number_seq NULL, client_id, status, currency,
-         issue_date, due_date, notes, bill_to_name/email/phone/address, issued_at,
+         issue_date, due_date, notes, reference, bill_to_name/email/phone/address, issued_at,
          voided_at, created_by, updated_by)
   -- number assigned at issue; bill_to_* snapshotted from the client at issue
 
 invoice_lines(id, tenant_id, invoice_id, position, item_id NULL, name, description,
-              quantity, unit_price, serial_number, warranty_months NULL,
-              warranty_expires_on NULL)
-  -- name/price are SNAPSHOTS, never read live from items after creation
-  -- quantity is a whole number; editable only while the invoice is a draft
+              quantity numeric(10,3), unit, unit_price, serial_number,
+              warranty_months NULL, warranty_expires_on NULL)
+  -- name/price/unit are SNAPSHOTS, never read live from items after creation
+  -- amount = round(quantity * unit_price) per line; editable only while a draft
+  -- serial/warranty only while workspaces.track_serials_warranties (decision 0007)
 
 payments(id, tenant_id, invoice_id, amount, method ['cash'|'bank_transfer'|'card'|'other'],
          paid_on, reference, created_by)
@@ -288,7 +289,7 @@ Computed in the domain layer from line items (total = sum of quantity x unit pri
 | `get_invoice` | read | includes lines, payments, balance, link |
 | `send_invoice` | destructive | requires approval; returns public link + WhatsApp share URL |
 | `record_payment` | destructive | amount, method, date, reference |
-| `get_summary` | read | outstanding, overdue, paid this period; warranties expiring soon |
+| `get_summary` | read | outstanding, overdue, paid this period; warranties expiring soon (workspaces that track them) |
 
 ## 11. Frontend (customer app)
 

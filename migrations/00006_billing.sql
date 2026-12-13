@@ -22,8 +22,10 @@ CREATE TABLE items (
   name                    text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
   sku                     text NOT NULL DEFAULT '' CHECK (length(sku) <= 100),
   description             text NOT NULL DEFAULT '' CHECK (length(description) <= 2000),
+  unit                    text NOT NULL DEFAULT '' CHECK (length(unit) <= 20),
   unit_price              bigint NOT NULL CHECK (unit_price BETWEEN 0 AND 1000000000000),
   default_warranty_months int CHECK (default_warranty_months BETWEEN 0 AND 120),
+  tracks_serial           boolean NOT NULL DEFAULT false,
   archived_at             timestamptz,
   created_at              timestamptz NOT NULL DEFAULT now(),
   updated_at              timestamptz NOT NULL DEFAULT now(),
@@ -44,6 +46,7 @@ CREATE TABLE invoices (
   issue_date      date,
   due_date        date,
   notes           text NOT NULL DEFAULT '' CHECK (length(notes) <= 2000),
+  reference       text NOT NULL DEFAULT '' CHECK (length(reference) <= 100),
   bill_to_name    text,
   bill_to_email   text,
   bill_to_phone   text,
@@ -75,7 +78,9 @@ CREATE TABLE invoice_lines (
   item_id             uuid,
   name                text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
   description         text NOT NULL DEFAULT '' CHECK (length(description) <= 2000),
-  quantity            bigint NOT NULL CHECK (quantity BETWEEN 1 AND 1000000),
+  -- Up to three decimals (1.5 hours, 2.25 kg); Go holds thousandths (decision 0007).
+  quantity            numeric(10,3) NOT NULL CHECK (quantity > 0 AND quantity <= 1000000),
+  unit                text NOT NULL DEFAULT '' CHECK (length(unit) <= 20),
   unit_price          bigint NOT NULL CHECK (unit_price BETWEEN 0 AND 1000000000000),
   serial_number       text NOT NULL DEFAULT '' CHECK (length(serial_number) <= 100),
   warranty_months     int CHECK (warranty_months BETWEEN 0 AND 120),
@@ -123,7 +128,8 @@ BEGIN
   END IF;
   IF OLD.status <> 'draft' AND (NEW.client_id IS DISTINCT FROM OLD.client_id
       OR NEW.issue_date IS DISTINCT FROM OLD.issue_date OR NEW.due_date IS DISTINCT FROM OLD.due_date
-      OR NEW.currency IS DISTINCT FROM OLD.currency OR NEW.bill_to_name IS DISTINCT FROM OLD.bill_to_name) THEN
+      OR NEW.currency IS DISTINCT FROM OLD.currency OR NEW.bill_to_name IS DISTINCT FROM OLD.bill_to_name
+      OR NEW.reference IS DISTINCT FROM OLD.reference) THEN
     RAISE EXCEPTION 'issued invoices are immutable' USING ERRCODE = 'U0002';
   END IF;
   RETURN NEW;

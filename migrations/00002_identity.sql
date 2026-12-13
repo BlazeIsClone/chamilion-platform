@@ -19,6 +19,8 @@ CREATE TABLE workspaces (
   quote_prefix         text NOT NULL DEFAULT 'QUO' CHECK (quote_prefix ~ '^[A-Z0-9-]{1,10}$'),
   logo_key             text,
   payment_details_text text NOT NULL DEFAULT '' CHECK (length(payment_details_text) <= 2000),
+  -- Serial numbers and warranties on invoice lines are opt-in (decision 0007).
+  track_serials_warranties boolean NOT NULL DEFAULT false,
   suspended_at         timestamptz,
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now()
@@ -88,7 +90,6 @@ ALTER TABLE platform_admins FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON platform_admins FROM app_rw;
 
 -- +goose Down
-DROP TABLE platform_admins;
-DROP TABLE memberships;
-DROP TABLE workspaces;
-DROP TABLE users;
+-- One statement: the RLS policies on users and workspaces reference memberships, so
+-- separate drops fail in any order.
+DROP TABLE platform_admins, memberships, workspaces, users;

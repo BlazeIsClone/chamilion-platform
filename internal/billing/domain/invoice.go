@@ -3,7 +3,10 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
+	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,11 +27,49 @@ const (
 // int64 limit, so totals never need overflow checks.
 const (
 	MaxLines        = 200
-	MaxQuantity     = 1_000_000
+	MaxQuantity     = 1_000_000 * QuantityScale
 	MaxUnitPrice    = 1_000_000_000_000
 	MaxLineAmount   = 1_000_000_000_000_000
 	MaxWarrantyMths = 120
+	MaxUnitLen      = 20
+	MaxReferenceLen = 100
 )
+
+// Quantity counts thousandths, so 1.5 hours is 1500: exact like money, never a float.
+// The database stores the same value as numeric(10,3).
+type Quantity int64
+
+const QuantityScale = 1000
+
+// ParseQuantity accepts plain decimals with at most three decimal places ("2", "1.5",
+// "0.125"). Anything else, including exponents and signs, is rejected.
+func ParseQuantity(s string) (Quantity, bool) {
+	whole, frac, _ := strings.Cut(s, ".")
+	if whole == "" || len(frac) > 3 || strings.ContainsAny(whole+frac, "+-eE") {
+		return 0, false
+	}
+	w, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil || w > MaxQuantity/QuantityScale {
+		return 0, false
+	}
+	var f int64
+	if frac != "" {
+		if f, err = strconv.ParseInt(frac+strings.Repeat("0", 3-len(frac)), 10, 64); err != nil {
+			return 0, false
+		}
+	}
+	return Quantity(w*QuantityScale + f), true
+}
+
+func (q Quantity) String() string {
+	whole, frac := int64(q)/QuantityScale, int64(q)%QuantityScale
+	if frac == 0 {
+		return strconv.FormatInt(whole, 10)
+	}
+	return strings.TrimRight(fmt.Sprintf("%d.%03d", whole, frac), "0")
+}
+
+func Whole(n int64) Quantity { return Quantity(n * QuantityScale) }
 
 var (
 	ErrNotDraft       = errors.New("only draft invoices can be changed")
@@ -44,14 +85,29 @@ type Line struct {
 	ItemID            *uuid.UUID
 	Name              string
 	Description       string
-	Quantity          int64
+	Quantity          Quantity
+	Unit              string
 	UnitPrice         int64
 	SerialNumber      string
 	WarrantyMonths    *int
 	WarrantyExpiresOn *time.Time
 }
 
-func (l Line) Amount() int64 { return l.Quantity * l.UnitPrice }
+// Amount rounds half-up to the minor unit, the same as Postgres round() on these
+// non-negative values, so stored-data totals in lists match the domain's. big.Int because
+// quantity x price can pass int64 before validation has capped it; such a line reports
+// MaxInt64 and fails validation.
+func (l Line) Amount() int64 {
+	p := new(big.Int).Mul(big.NewInt(int64(l.Quantity)), big.NewInt(l.UnitPrice))
+	p.Add(p, big.NewInt(QuantityScale/2))
+	p.Quo(p, big.NewInt(QuantityScale))
+	if !p.IsInt64() {
+		return math.MaxInt64
+	}
+	return p.Int64()
+}
+
+func (l Line) HasSerialOrWarranty() bool { return l.SerialNumber != "" || l.WarrantyMonths != nil }
 
 type BillTo struct {
 	Name, Email, Phone, Address string
@@ -85,6 +141,7 @@ type Invoice struct {
 	IssueDate *time.Time
 	DueDate   *time.Time
 	Notes     string
+	Reference string
 	BillTo    *BillTo
 	IssuedAt  *time.Time
 	VoidedAt  *time.Time
@@ -132,15 +189,18 @@ type Draft struct {
 	IssueDate *time.Time
 	DueDate   *time.Time
 	Notes     string
+	Reference string
 	Lines     []Line
 }
 
 func (d *Draft) Normalize() {
 	d.Notes = strings.TrimSpace(d.Notes)
+	d.Reference = strings.TrimSpace(d.Reference)
 	for i := range d.Lines {
 		l := &d.Lines[i]
 		l.Name = strings.TrimSpace(l.Name)
 		l.Description = strings.TrimSpace(l.Description)
+		l.Unit = strings.TrimSpace(l.Unit)
 		l.SerialNumber = strings.TrimSpace(l.SerialNumber)
 	}
 }
@@ -149,6 +209,9 @@ func (d Draft) Validate() map[string]string {
 	f := map[string]string{}
 	if len(d.Notes) > 2000 {
 		f["notes"] = "must be at most 2000 characters"
+	}
+	if len(d.Reference) > MaxReferenceLen {
+		f["reference"] = fmt.Sprintf("must be at most %d characters", MaxReferenceLen)
 	}
 	if d.IssueDate != nil && d.DueDate != nil && d.DueDate.Before(*d.IssueDate) {
 		f["due_date"] = "must not be before the issue date"
@@ -165,12 +228,15 @@ func (d Draft) Validate() map[string]string {
 		if len(l.Description) > 2000 {
 			f[k+"description"] = "must be at most 2000 characters"
 		}
-		if l.Quantity < 1 || l.Quantity > MaxQuantity {
-			f[k+"quantity"] = fmt.Sprintf("must be a whole number from 1 to %d", MaxQuantity)
+		if l.Quantity <= 0 || l.Quantity > MaxQuantity {
+			f[k+"quantity"] = fmt.Sprintf("must be more than 0 and at most %d, with up to 3 decimals", MaxQuantity/QuantityScale)
+		}
+		if len(l.Unit) > MaxUnitLen {
+			f[k+"unit"] = fmt.Sprintf("must be at most %d characters", MaxUnitLen)
 		}
 		if l.UnitPrice < 0 || l.UnitPrice > MaxUnitPrice {
 			f[k+"unit_price"] = fmt.Sprintf("must be between 0 and %d (minor units)", int64(MaxUnitPrice))
-		} else if l.Quantity >= 1 && l.Quantity <= MaxQuantity && l.Amount() > MaxLineAmount {
+		} else if l.Quantity > 0 && l.Quantity <= MaxQuantity && l.Amount() > MaxLineAmount {
 			f[k+"unit_price"] = "quantity x unit price is too large"
 		}
 		if len(l.SerialNumber) > 100 {

@@ -106,8 +106,10 @@ type itemDTO struct {
 	Name                  string    `json:"name"`
 	SKU                   string    `json:"sku"`
 	Description           string    `json:"description"`
+	Unit                  string    `json:"unit"`
 	UnitPrice             int64     `json:"unit_price"`
 	DefaultWarrantyMonths *int      `json:"default_warranty_months"`
+	TracksSerial          bool      `json:"tracks_serial"`
 	Archived              bool      `json:"archived"`
 	CreatedAt             time.Time `json:"created_at"`
 	UpdatedAt             time.Time `json:"updated_at"`
@@ -115,7 +117,8 @@ type itemDTO struct {
 
 func toItemDTO(it itemdomain.Item) itemDTO {
 	return itemDTO{ID: it.ID, Kind: string(it.Kind), Name: it.Name, SKU: it.SKU, Description: it.Description,
-		UnitPrice: it.UnitPrice, DefaultWarrantyMonths: it.DefaultWarrantyMonths, Archived: it.Archived,
+		Unit: it.Unit, UnitPrice: it.UnitPrice, DefaultWarrantyMonths: it.DefaultWarrantyMonths,
+		TracksSerial: it.TracksSerial, Archived: it.Archived,
 		CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt}
 }
 
@@ -126,14 +129,16 @@ type itemInput struct {
 	Name                  *string     `json:"name"`
 	SKU                   *string     `json:"sku"`
 	Description           *string     `json:"description"`
+	Unit                  *string     `json:"unit"`
 	UnitPrice             *int64      `json:"unit_price"`
 	DefaultWarrantyMonths optionalInt `json:"default_warranty_months"`
+	TracksSerial          *bool       `json:"tracks_serial"`
 	Archived              *bool       `json:"archived"`
 }
 
 func (in itemInput) patch() itemdomain.Patch {
-	p := itemdomain.Patch{Name: in.Name, SKU: in.SKU, Description: in.Description, UnitPrice: in.UnitPrice,
-		Archived: in.Archived, DefaultWarrantyMonths: in.DefaultWarrantyMonths.Value,
+	p := itemdomain.Patch{Name: in.Name, SKU: in.SKU, Description: in.Description, Unit: in.Unit,
+		UnitPrice: in.UnitPrice, TracksSerial: in.TracksSerial, Archived: in.Archived, DefaultWarrantyMonths: in.DefaultWarrantyMonths.Value,
 		ClearWarranty: in.DefaultWarrantyMonths.Set && in.DefaultWarrantyMonths.Value == nil}
 	if in.Kind != nil {
 		k := itemdomain.Kind(*in.Kind)

@@ -65,7 +65,7 @@ func (r *repo) GetUser(ctx context.Context, id uuid.UUID) (domain.User, error) {
 
 // Must stay in the order scanWorkspace scans.
 const workspaceColumns = `id, name, slug, currency, invoice_prefix, quote_prefix,
-  payment_details_text, suspended_at, created_at, updated_at`
+  payment_details_text, track_serials_warranties, suspended_at, created_at, updated_at`
 
 func scanWorkspace(row pgx.Row) (domain.Workspace, error) {
 	var (
@@ -73,7 +73,7 @@ func scanWorkspace(row pgx.Row) (domain.Workspace, error) {
 		suspendedAt *time.Time
 	)
 	err := row.Scan(&w.ID, &w.Name, &w.Slug, &w.Currency, &w.InvoicePrefix, &w.QuotePrefix,
-		&w.PaymentDetailsText, &suspendedAt, &w.CreatedAt, &w.UpdatedAt)
+		&w.PaymentDetailsText, &w.TrackSerialsWarranties, &suspendedAt, &w.CreatedAt, &w.UpdatedAt)
 	w.Suspended = suspendedAt != nil
 	return w, err
 }
@@ -143,7 +143,8 @@ UPDATE workspaces SET
   currency             = coalesce(@currency, currency),
   invoice_prefix       = coalesce(@invoice_prefix, invoice_prefix),
   quote_prefix         = coalesce(@quote_prefix, quote_prefix),
-  payment_details_text = coalesce(@payment_details_text, payment_details_text)
+  payment_details_text = coalesce(@payment_details_text, payment_details_text),
+  track_serials_warranties = coalesce(@track_serials_warranties, track_serials_warranties)
 WHERE id = app_current_tenant()
 RETURNING ` + workspaceColumns
 
@@ -151,6 +152,7 @@ func (r *repo) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) (do
 	return scanWorkspace(r.tx.QueryRow(ctx, updateWorkspaceSQL, pgx.NamedArgs{
 		"name": p.Name, "currency": p.Currency, "invoice_prefix": p.InvoicePrefix,
 		"quote_prefix": p.QuotePrefix, "payment_details_text": p.PaymentDetailsText,
+		"track_serials_warranties": p.TrackSerialsWarranties,
 	}))
 }
 

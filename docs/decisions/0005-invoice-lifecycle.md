@@ -9,7 +9,7 @@ statuses and numbering (0001) but not what may change after an invoice is issued
 ## Decision
 **Money.** Integer minor units (`bigint`, e.g. cents) everywhere: database, Go (`int64`) and
 the API (`unit_price: 150000` is LKR 1,500.00). An invoice snapshots the workspace currency
-when it is created. Quantities are whole numbers (1 to 1,000,000).
+when it is created. Quantities take up to three decimals (decision 0007).
 
 **Draft.** Fully editable: client, dates, notes and the whole set of lines (replaced, not
 patched). Drafts have no number and can be deleted.
@@ -50,5 +50,3 @@ permission checks and RLS apply and billing never touches their tables.
 
 ## Consequences
 - No credit notes: voiding is the only correction for an issued invoice.
-- Fractional quantities (e.g. 1.5 hours) need a later migration to `numeric` with a
-  rounding rule.

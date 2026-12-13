@@ -94,6 +94,7 @@ type DraftInput struct {
 	IssueDate *time.Time
 	DueDate   *time.Time
 	Notes     string
+	Reference string
 	Lines     []LineInput
 }
 
@@ -101,7 +102,8 @@ type LineInput struct {
 	ItemID         *uuid.UUID
 	Name           string
 	Description    string
-	Quantity       int64
+	Quantity       domain.Quantity
+	Unit           string
 	UnitPrice      *int64
 	SerialNumber   string
 	WarrantyMonths *int
@@ -109,32 +111,42 @@ type LineInput struct {
 
 // prepareDraft resolves catalog defaults and checks the client and items before any
 // transaction opens: the directory calls run in their own transactions.
-func (s *Service) prepareDraft(ctx context.Context, in DraftInput) (domain.Draft, error) {
-	d := domain.Draft{ClientID: in.ClientID, IssueDate: in.IssueDate, DueDate: in.DueDate, Notes: in.Notes}
+func (s *Service) prepareDraft(ctx context.Context, in DraftInput) (domain.Draft, WorkspaceInfo, error) {
+	d := domain.Draft{ClientID: in.ClientID, IssueDate: in.IssueDate, DueDate: in.DueDate, Notes: in.Notes,
+		Reference: in.Reference}
+	ws, err := s.dir.Workspace(ctx)
+	if err != nil {
+		return d, ws, errs.Normalize(err)
+	}
 	if d.ClientID != nil {
 		c, err := s.dir.Client(ctx, *d.ClientID)
 		if err != nil {
-			return d, notFoundAs(err, "client_id", "unknown client")
+			return d, ws, notFoundAs(err, "client_id", "unknown client")
 		}
 		if c.Archived {
-			return d, errs.Validation(map[string]string{"client_id": "the client is archived"})
+			return d, ws, errs.Validation(map[string]string{"client_id": "the client is archived"})
 		}
 	}
 	d.Lines = make([]domain.Line, len(in.Lines))
 	for i, li := range in.Lines {
 		key := "lines[" + strconv.Itoa(i) + "]."
 		l := domain.Line{ItemID: li.ItemID, Name: strings.TrimSpace(li.Name), Description: li.Description,
-			Quantity: li.Quantity, SerialNumber: li.SerialNumber, WarrantyMonths: li.WarrantyMonths}
+			Quantity: li.Quantity, Unit: li.Unit, SerialNumber: li.SerialNumber, WarrantyMonths: li.WarrantyMonths}
+		// The workspace setting is enforced here, not only hidden in the UI, so every
+		// channel (API, AI tools) agrees on what a business records.
+		if !ws.TrackSerialsWarranties && l.HasSerialOrWarranty() {
+			return d, ws, errs.Validation(map[string]string{key + "serial_number": "serial numbers and warranties are turned off for this business"})
+		}
 		if li.UnitPrice != nil {
 			l.UnitPrice = *li.UnitPrice
 		}
 		if li.ItemID != nil {
 			it, err := s.dir.Item(ctx, *li.ItemID)
 			if err != nil {
-				return d, notFoundAs(err, key+"item_id", "unknown item")
+				return d, ws, notFoundAs(err, key+"item_id", "unknown item")
 			}
 			if it.Archived {
-				return d, errs.Validation(map[string]string{key + "item_id": "the item is archived"})
+				return d, ws, errs.Validation(map[string]string{key + "item_id": "the item is archived"})
 			}
 			if l.Name == "" {
 				l.Name = it.Name
@@ -145,19 +157,22 @@ func (s *Service) prepareDraft(ctx context.Context, in DraftInput) (domain.Draft
 			if li.UnitPrice == nil {
 				l.UnitPrice = it.UnitPrice
 			}
-			if l.WarrantyMonths == nil {
+			if strings.TrimSpace(l.Unit) == "" {
+				l.Unit = it.Unit
+			}
+			if l.WarrantyMonths == nil && ws.TrackSerialsWarranties {
 				l.WarrantyMonths = it.DefaultWarrantyMonths
 			}
 		} else if li.UnitPrice == nil {
-			return d, errs.Validation(map[string]string{key + "unit_price": "is required for a line without an item"})
+			return d, ws, errs.Validation(map[string]string{key + "unit_price": "is required for a line without an item"})
 		}
 		d.Lines[i] = l
 	}
 	d.Normalize()
 	if f := d.Validate(); len(f) > 0 {
-		return d, errs.Validation(f)
+		return d, ws, errs.Validation(f)
 	}
-	return d, nil
+	return d, ws, nil
 }
 
 func notFoundAs(err error, field, msg string) error {
@@ -171,13 +186,9 @@ func (s *Service) CreateDraft(ctx context.Context, in DraftInput) (domain.Invoic
 	if err := identity.Require(ctx, identity.PermBillingWrite); err != nil {
 		return domain.Invoice{}, err
 	}
-	d, err := s.prepareDraft(ctx, in)
+	d, ws, err := s.prepareDraft(ctx, in)
 	if err != nil {
 		return domain.Invoice{}, err
-	}
-	ws, err := s.dir.Workspace(ctx)
-	if err != nil {
-		return domain.Invoice{}, errs.Normalize(err)
 	}
 	var inv domain.Invoice
 	err = s.store.Tenant(ctx, func(r Repo) error {
@@ -204,7 +215,7 @@ func (s *Service) UpdateDraft(ctx context.Context, id uuid.UUID, in DraftInput) 
 	if err := identity.Require(ctx, identity.PermBillingWrite); err != nil {
 		return domain.Invoice{}, err
 	}
-	d, err := s.prepareDraft(ctx, in)
+	d, _, err := s.prepareDraft(ctx, in)
 	if err != nil {
 		return domain.Invoice{}, err
 	}

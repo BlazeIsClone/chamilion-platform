@@ -486,6 +486,7 @@ export interface components {
             invoice_prefix: string;
             quote_prefix: string;
             payment_details_text: string;
+            track_serials_warranties: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -518,6 +519,10 @@ export interface components {
             /** @description One-time invite link. Only returned when the invite is created. */
             link?: string;
         };
+        /** @description Up to 3 decimals, more than 0 and at most 1000000 (1.5 hours, 2.25 kg). A line's amount is quantity x unit_price rounded half-up to the minor unit. */
+        Quantity: number;
+        /** @description Free text printed after the quantity, like hrs, kg, m² or pcs. Empty means none. */
+        Unit: string;
         /**
          * Format: int64
          * @description Amount in minor units of the invoice currency (e.g. cents)
@@ -555,8 +560,11 @@ export interface components {
             name: string;
             sku: string;
             description: string;
+            unit: components["schemas"]["Unit"];
             unit_price: components["schemas"]["Money"];
             default_warranty_months: number | null;
+            /** @description Ask for a serial number on invoice lines for this item. Used only while the workspace tracks serials and warranties. */
+            tracks_serial: boolean;
             archived: boolean;
             /** Format: date-time */
             created_at: string;
@@ -568,9 +576,11 @@ export interface components {
             name?: string;
             sku?: string;
             description?: string;
+            unit?: components["schemas"]["Unit"];
             /** Format: int64 */
             unit_price?: number;
             default_warranty_months?: number | null;
+            tracks_serial?: boolean;
             archived?: boolean;
         };
         /** @enum {string} */
@@ -585,13 +595,15 @@ export interface components {
             /** Format: date */
             due_date?: string | null;
             notes?: string;
+            /** @description The customer's PO number, a job, project or vehicle number; printed on the invoice. */
+            reference?: string;
             lines?: {
                 /** Format: uuid */
                 item_id?: string | null;
                 name?: string;
                 description?: string;
-                /** Format: int64 */
-                quantity: number;
+                quantity: components["schemas"]["Quantity"];
+                unit?: components["schemas"]["Unit"];
                 /** Format: int64 */
                 unit_price?: number;
                 serial_number?: string;
@@ -620,6 +632,7 @@ export interface components {
         };
         Invoice: components["schemas"]["InvoiceSummary"] & {
             notes: string;
+            reference: string;
             /** @description The client's details as they were when the invoice was issued */
             bill_to: null | {
                 name: string;
@@ -634,8 +647,8 @@ export interface components {
                 item_id: string | null;
                 name: string;
                 description: string;
-                /** Format: int64 */
-                quantity: number;
+                quantity: components["schemas"]["Quantity"];
+                unit: components["schemas"]["Unit"];
                 unit_price: components["schemas"]["Money"];
                 amount: components["schemas"]["Money"];
                 serial_number: string;
@@ -907,6 +920,8 @@ export interface operations {
                     invoice_prefix?: string;
                     quote_prefix?: string;
                     payment_details_text?: string;
+                    /** @description Allow serial numbers and warranties on invoice lines. Off for new workspaces. */
+                    track_serials_warranties?: boolean;
                 };
             };
         };

@@ -34,11 +34,12 @@ func (in WorkspaceInput) Validate() map[string]string {
 }
 
 type WorkspacePatch struct {
-	Name               *string
-	Currency           *string
-	InvoicePrefix      *string
-	QuotePrefix        *string
-	PaymentDetailsText *string
+	Name                   *string
+	Currency               *string
+	InvoicePrefix          *string
+	QuotePrefix            *string
+	PaymentDetailsText     *string
+	TrackSerialsWarranties *bool
 }
 
 func (p WorkspacePatch) Validate() map[string]string {
@@ -66,7 +67,7 @@ func (p WorkspacePatch) Validate() map[string]string {
 // Payment details are gated separately: they decide where customers send money.
 func (p WorkspacePatch) RequiredPermissions() []Permission {
 	var ps []Permission
-	if p.Name != nil || p.Currency != nil || p.InvoicePrefix != nil || p.QuotePrefix != nil {
+	if p.Name != nil || p.Currency != nil || p.InvoicePrefix != nil || p.QuotePrefix != nil || p.TrackSerialsWarranties != nil {
 		ps = append(ps, PermWorkspaceUpdate)
 	}
 	if p.PaymentDetailsText != nil {
@@ -85,6 +86,7 @@ func (p WorkspacePatch) ChangedFields() []string {
 	for name, set := range map[string]bool{
 		"name": p.Name != nil, "currency": p.Currency != nil, "invoice_prefix": p.InvoicePrefix != nil,
 		"quote_prefix": p.QuotePrefix != nil, "payment_details_text": p.PaymentDetailsText != nil,
+		"track_serials_warranties": p.TrackSerialsWarranties != nil,
 	} {
 		if set {
 			fs = append(fs, name)

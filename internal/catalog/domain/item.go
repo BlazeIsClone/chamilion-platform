@@ -23,8 +23,10 @@ type Item struct {
 	Name                  string
 	SKU                   string
 	Description           string
+	Unit                  string
 	UnitPrice             int64
 	DefaultWarrantyMonths *int
+	TracksSerial          bool
 	Archived              bool
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
@@ -37,9 +39,11 @@ type Patch struct {
 	Name                  *string
 	SKU                   *string
 	Description           *string
+	Unit                  *string
 	UnitPrice             *int64
 	DefaultWarrantyMonths *int
 	ClearWarranty         bool
+	TracksSerial          *bool
 	Archived              *bool
 }
 
@@ -55,6 +59,10 @@ func (it Item) Apply(p Patch) (Item, map[string]string) {
 	set(&it.Name, p.Name)
 	set(&it.SKU, p.SKU)
 	set(&it.Description, p.Description)
+	set(&it.Unit, p.Unit)
+	if p.TracksSerial != nil {
+		it.TracksSerial = *p.TracksSerial
+	}
 	if p.UnitPrice != nil {
 		it.UnitPrice = *p.UnitPrice
 	}
@@ -80,6 +88,9 @@ func (it Item) Apply(p Patch) (Item, map[string]string) {
 	}
 	if len(it.Description) > 2000 {
 		f["description"] = "must be at most 2000 characters"
+	}
+	if len(it.Unit) > 20 {
+		f["unit"] = "must be at most 20 characters"
 	}
 	if it.UnitPrice < 0 || it.UnitPrice > MaxPrice {
 		f["unit_price"] = "must be between 0 and 1000000000000 (minor units)"

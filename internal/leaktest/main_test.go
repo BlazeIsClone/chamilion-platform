@@ -82,13 +82,14 @@ func (d testDirectory) Client(ctx context.Context, id uuid.UUID) (billingapp.Cli
 
 func (d testDirectory) Item(ctx context.Context, id uuid.UUID) (billingapp.ItemInfo, error) {
 	it, err := d.catalog.Get(ctx, id)
-	return billingapp.ItemInfo{Name: it.Name, Description: it.Description, UnitPrice: it.UnitPrice,
+	return billingapp.ItemInfo{Name: it.Name, Description: it.Description, Unit: it.Unit, UnitPrice: it.UnitPrice,
 		DefaultWarrantyMonths: it.DefaultWarrantyMonths, Archived: it.Archived}, err
 }
 
 func (d testDirectory) Workspace(ctx context.Context) (billingapp.WorkspaceInfo, error) {
 	ws, err := d.identity.GetWorkspace(ctx)
-	return billingapp.WorkspaceInfo{Currency: ws.Currency, InvoicePrefix: ws.InvoicePrefix}, err
+	return billingapp.WorkspaceInfo{Currency: ws.Currency, InvoicePrefix: ws.InvoicePrefix,
+		TrackSerialsWarranties: ws.TrackSerialsWarranties}, err
 }
 
 func services() transport.Services {

@@ -26,16 +26,16 @@ func (s *Store) Tenant(ctx context.Context, fn func(app.Repo) error) error {
 type repo struct{ tx pgx.Tx }
 
 // Must stay in the order scanItem scans.
-const itemColumns = `id, kind, name, sku, description, unit_price, default_warranty_months,
-  archived_at, created_at, updated_at`
+const itemColumns = `id, kind, name, sku, description, unit, unit_price, default_warranty_months,
+  tracks_serial, archived_at, created_at, updated_at`
 
 func scanItem(row pgx.Row) (domain.Item, error) {
 	var (
 		it         domain.Item
 		archivedAt *time.Time
 	)
-	err := row.Scan(&it.ID, &it.Kind, &it.Name, &it.SKU, &it.Description, &it.UnitPrice,
-		&it.DefaultWarrantyMonths, &archivedAt, &it.CreatedAt, &it.UpdatedAt)
+	err := row.Scan(&it.ID, &it.Kind, &it.Name, &it.SKU, &it.Description, &it.Unit, &it.UnitPrice,
+		&it.DefaultWarrantyMonths, &it.TracksSerial, &archivedAt, &it.CreatedAt, &it.UpdatedAt)
 	it.Archived = archivedAt != nil
 	return it, err
 }
@@ -65,29 +65,30 @@ func (r *repo) GetForUpdate(ctx context.Context, id uuid.UUID) (domain.Item, err
 }
 
 const insertItemSQL = `
-INSERT INTO items (tenant_id, kind, name, sku, description, unit_price, default_warranty_months)
-VALUES (app_current_tenant(), @kind, @name, @sku, @description, @unit_price, @default_warranty_months)
+INSERT INTO items (tenant_id, kind, name, sku, description, unit, unit_price, default_warranty_months, tracks_serial)
+VALUES (app_current_tenant(), @kind, @name, @sku, @description, @unit, @unit_price, @default_warranty_months, @tracks_serial)
 RETURNING ` + itemColumns
 
 func (r *repo) Insert(ctx context.Context, it domain.Item) (domain.Item, error) {
 	return scanItem(r.tx.QueryRow(ctx, insertItemSQL, pgx.NamedArgs{
-		"kind": it.Kind, "name": it.Name, "sku": it.SKU, "description": it.Description,
-		"unit_price": it.UnitPrice, "default_warranty_months": it.DefaultWarrantyMonths,
+		"kind": it.Kind, "name": it.Name, "sku": it.SKU, "description": it.Description, "unit": it.Unit,
+		"unit_price": it.UnitPrice, "default_warranty_months": it.DefaultWarrantyMonths, "tracks_serial": it.TracksSerial,
 	}))
 }
 
 // archived_at keeps its original timestamp while the item stays archived.
 const updateItemSQL = `
-UPDATE items SET kind = @kind, name = @name, sku = @sku, description = @description,
-  unit_price = @unit_price, default_warranty_months = @default_warranty_months,
+UPDATE items SET kind = @kind, name = @name, sku = @sku, description = @description, unit = @unit,
+  unit_price = @unit_price, default_warranty_months = @default_warranty_months, tracks_serial = @tracks_serial,
   archived_at = CASE WHEN @archived THEN coalesce(archived_at, now()) END
 WHERE tenant_id = app_current_tenant() AND id = @id
 RETURNING ` + itemColumns
 
 func (r *repo) Update(ctx context.Context, it domain.Item) (domain.Item, error) {
 	return scanItem(r.tx.QueryRow(ctx, updateItemSQL, pgx.NamedArgs{
-		"id": it.ID, "kind": it.Kind, "name": it.Name, "sku": it.SKU, "description": it.Description,
-		"unit_price": it.UnitPrice, "default_warranty_months": it.DefaultWarrantyMonths, "archived": it.Archived,
+		"id": it.ID, "kind": it.Kind, "name": it.Name, "sku": it.SKU, "description": it.Description, "unit": it.Unit,
+		"unit_price": it.UnitPrice, "default_warranty_months": it.DefaultWarrantyMonths, "tracks_serial": it.TracksSerial,
+		"archived": it.Archived,
 	}))
 }
 

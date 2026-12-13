@@ -24,14 +24,15 @@ type ClientInfo struct {
 }
 
 type ItemInfo struct {
-	Name, Description     string
-	UnitPrice             int64
-	DefaultWarrantyMonths *int
-	Archived              bool
+	Name, Description, Unit string
+	UnitPrice               int64
+	DefaultWarrantyMonths   *int
+	Archived                bool
 }
 
 type WorkspaceInfo struct {
 	Currency, InvoicePrefix string
+	TrackSerialsWarranties  bool
 }
 
 type Store interface {

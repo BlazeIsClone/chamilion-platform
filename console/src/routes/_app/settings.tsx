@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { ApiError, api, call, ws } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ErrorNote, PageHeader } from '@/components/common'
-import { FieldRow, TextArea, TextInput, errorText } from '@/components/fields'
+import { CheckboxRow, FieldRow, TextArea, TextInput, errorText } from '@/components/fields'
 import { can, keys, useWorkspace } from '@/lib/workspace'
 
 export const Route = createFileRoute('/_app/settings')({ component: SettingsPage })
@@ -15,6 +15,7 @@ const schema = z.object({
   currency: z.string().regex(/^[A-Za-z]{3}$/, 'Three letters, e.g. LKR'),
   invoice_prefix: z.string().regex(/^[A-Z0-9-]{1,10}$/, 'Up to 10 capital letters, digits or dashes'),
   payment_details_text: z.string().max(2000),
+  track_serials_warranties: z.boolean(),
 })
 
 function SettingsPage() {
@@ -33,7 +34,13 @@ function SettingsPage() {
     },
   })
   const form = useForm({
-    defaultValues: { name: w.name, currency: w.currency, invoice_prefix: w.invoice_prefix, payment_details_text: w.payment_details_text },
+    defaultValues: {
+      name: w.name,
+      currency: w.currency,
+      invoice_prefix: w.invoice_prefix,
+      payment_details_text: w.payment_details_text,
+      track_serials_warranties: w.track_serials_warranties,
+    },
     validators: { onSubmit: schema },
     onSubmit: ({ value }) => save.mutateAsync(value),
   })
@@ -71,6 +78,17 @@ function SettingsPage() {
             )}
           </form.Field>
         </div>
+        <form.Field name="track_serials_warranties">
+          {(f) => (
+            <CheckboxRow
+              id={f.name}
+              label="Serial numbers & warranties"
+              hint="Record a serial number and warranty on invoice lines, e.g. for electronics or appliances"
+              checked={f.state.value}
+              onChange={f.handleChange}
+            />
+          )}
+        </form.Field>
         {payments ? (
           <form.Field name="payment_details_text">
             {(f) => (

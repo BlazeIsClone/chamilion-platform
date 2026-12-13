@@ -27,10 +27,11 @@ func (s *Store) Tenant(ctx context.Context, fn func(app.Repo) error) error {
 type repo struct{ tx pgx.Tx }
 
 // Totals here only feed list views; invoice detail totals always come from the domain.
-// Capped so a list request stays cheap until the UI needs paging.
+// round() is half away from zero, which on these non-negative amounts is the domain's
+// half-up rounding per line (Line.Amount). Capped so a list stays cheap until it pages.
 const listInvoicesSQL = `
 SELECT i.id, coalesce(i.number, ''), i.status, i.client_id, i.currency, i.issue_date, i.due_date,
-  coalesce((SELECT sum(l.quantity * l.unit_price) FROM invoice_lines l
+  coalesce((SELECT sum(round(l.quantity * l.unit_price)) FROM invoice_lines l
             WHERE l.tenant_id = i.tenant_id AND l.invoice_id = i.id), 0)::bigint,
   coalesce((SELECT sum(p.amount) FROM payments p
             WHERE p.tenant_id = i.tenant_id AND p.invoice_id = i.id), 0)::bigint,
@@ -63,7 +64,7 @@ func (r *repo) List(ctx context.Context, f app.ListFilter) ([]app.InvoiceSummary
 const summarySQL = `
 WITH open AS (
   SELECT i.currency, i.status, i.due_date,
-    coalesce((SELECT sum(l.quantity * l.unit_price) FROM invoice_lines l
+    coalesce((SELECT sum(round(l.quantity * l.unit_price)) FROM invoice_lines l
               WHERE l.tenant_id = i.tenant_id AND l.invoice_id = i.id), 0)
     - coalesce((SELECT sum(p.amount) FROM payments p
                 WHERE p.tenant_id = i.tenant_id AND p.invoice_id = i.id), 0) AS balance
@@ -98,12 +99,13 @@ func (r *repo) Summary(ctx context.Context, today time.Time) (app.Summary, error
 }
 
 const getInvoiceSQL = `
-SELECT id, coalesce(number, ''), status, client_id, currency, issue_date, due_date, notes,
+SELECT id, coalesce(number, ''), status, client_id, currency, issue_date, due_date, notes, reference,
   bill_to_name, bill_to_email, bill_to_phone, bill_to_address, issued_at, voided_at, created_at, updated_at
 FROM invoices WHERE tenant_id = app_current_tenant() AND id = $1`
 
 const getLinesSQL = `
-SELECT id, item_id, name, description, quantity, unit_price, serial_number, warranty_months, warranty_expires_on
+SELECT id, item_id, name, description, (quantity * 1000)::bigint, unit, unit_price, serial_number,
+  warranty_months, warranty_expires_on
 FROM invoice_lines WHERE tenant_id = app_current_tenant() AND invoice_id = $1
 ORDER BY position`
 
@@ -128,7 +130,7 @@ func (r *repo) Get(ctx context.Context, id uuid.UUID, forUpdate bool) (domain.In
 		billName, billEmail, billPhone, billAddr *string
 	)
 	err := r.tx.QueryRow(ctx, q, id).Scan(&inv.ID, &inv.Number, &inv.Status, &inv.ClientID, &inv.Currency,
-		&inv.IssueDate, &inv.DueDate, &inv.Notes, &billName, &billEmail, &billPhone, &billAddr,
+		&inv.IssueDate, &inv.DueDate, &inv.Notes, &inv.Reference, &billName, &billEmail, &billPhone, &billAddr,
 		&inv.IssuedAt, &inv.VoidedAt, &inv.CreatedAt, &inv.UpdatedAt)
 	if err != nil {
 		return inv, err
@@ -140,7 +142,7 @@ func (r *repo) Get(ctx context.Context, id uuid.UUID, forUpdate bool) (domain.In
 	rows, _ := r.tx.Query(ctx, getLinesSQL, id)
 	if inv.Lines, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Line, error) {
 		var l domain.Line
-		err := row.Scan(&l.ID, &l.ItemID, &l.Name, &l.Description, &l.Quantity, &l.UnitPrice,
+		err := row.Scan(&l.ID, &l.ItemID, &l.Name, &l.Description, &l.Quantity, &l.Unit, &l.UnitPrice,
 			&l.SerialNumber, &l.WarrantyMonths, &l.WarrantyExpiresOn)
 		return l, err
 	}); err != nil {
@@ -173,26 +175,28 @@ func deref(s *string) string {
 }
 
 const insertDraftSQL = `
-INSERT INTO invoices (tenant_id, client_id, currency, issue_date, due_date, notes, created_by, updated_by)
-VALUES (app_current_tenant(), @client_id, @currency, @issue_date, @due_date, @notes, app_current_user(), app_current_user())
+INSERT INTO invoices (tenant_id, client_id, currency, issue_date, due_date, notes, reference, created_by, updated_by)
+VALUES (app_current_tenant(), @client_id, @currency, @issue_date, @due_date, @notes, @reference, app_current_user(), app_current_user())
 RETURNING id`
 
 func (r *repo) InsertDraft(ctx context.Context, currency string, d domain.Draft) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := r.tx.QueryRow(ctx, insertDraftSQL, pgx.NamedArgs{
 		"client_id": d.ClientID, "currency": currency, "issue_date": d.IssueDate, "due_date": d.DueDate, "notes": d.Notes,
+		"reference": d.Reference,
 	}).Scan(&id)
 	return id, err
 }
 
 const updateDraftSQL = `
 UPDATE invoices SET client_id = @client_id, issue_date = @issue_date, due_date = @due_date, notes = @notes,
-  updated_by = app_current_user()
+  reference = @reference, updated_by = app_current_user()
 WHERE tenant_id = app_current_tenant() AND id = @id AND status = 'draft'`
 
 func (r *repo) UpdateDraft(ctx context.Context, id uuid.UUID, d domain.Draft) error {
 	_, err := r.tx.Exec(ctx, updateDraftSQL, pgx.NamedArgs{
 		"id": id, "client_id": d.ClientID, "issue_date": d.IssueDate, "due_date": d.DueDate, "notes": d.Notes,
+		"reference": d.Reference,
 	})
 	return err
 }
@@ -200,10 +204,10 @@ func (r *repo) UpdateDraft(ctx context.Context, id uuid.UUID, d domain.Draft) er
 const deleteLinesSQL = `DELETE FROM invoice_lines WHERE tenant_id = app_current_tenant() AND invoice_id = $1`
 
 const insertLineSQL = `
-INSERT INTO invoice_lines (tenant_id, invoice_id, position, item_id, name, description, quantity, unit_price,
-  serial_number, warranty_months, warranty_expires_on)
-VALUES (app_current_tenant(), @invoice_id, @position, @item_id, @name, @description, @quantity, @unit_price,
-  @serial_number, @warranty_months, @warranty_expires_on)`
+INSERT INTO invoice_lines (tenant_id, invoice_id, position, item_id, name, description, quantity, unit,
+  unit_price, serial_number, warranty_months, warranty_expires_on)
+VALUES (app_current_tenant(), @invoice_id, @position, @item_id, @name, @description, @quantity::bigint / 1000.0,
+  @unit, @unit_price, @serial_number, @warranty_months, @warranty_expires_on)`
 
 func (r *repo) ReplaceLines(ctx context.Context, id uuid.UUID, lines []domain.Line) error {
 	b := &pgx.Batch{}
@@ -211,7 +215,7 @@ func (r *repo) ReplaceLines(ctx context.Context, id uuid.UUID, lines []domain.Li
 	for i, l := range lines {
 		b.Queue(insertLineSQL, pgx.NamedArgs{
 			"invoice_id": id, "position": i, "item_id": l.ItemID, "name": l.Name, "description": l.Description,
-			"quantity": l.Quantity, "unit_price": l.UnitPrice, "serial_number": l.SerialNumber,
+			"quantity": int64(l.Quantity), "unit": l.Unit, "unit_price": l.UnitPrice, "serial_number": l.SerialNumber,
 			"warranty_months": l.WarrantyMonths, "warranty_expires_on": l.WarrantyExpiresOn,
 		})
 	}

@@ -1,7 +1,9 @@
 package http
 
 import (
+	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +33,16 @@ func parseDate(field string, s *string) (*time.Time, error) {
 	return &t, nil
 }
 
+// Quantities travel as JSON numbers but are read from their text (json.Number), never
+// through a float, so 0.1 stays exactly 0.1.
+func parseQuantity(field string, n json.Number) (domain.Quantity, error) {
+	q, ok := domain.ParseQuantity(n.String())
+	if !ok {
+		return 0, errs.Validation(map[string]string{field: "must be a number with at most 3 decimals, like 2 or 1.5"})
+	}
+	return q, nil
+}
+
 type totalsDTO struct {
 	Total   int64 `json:"total"`
 	Paid    int64 `json:"paid"`
@@ -51,16 +63,17 @@ type invoiceSummaryDTO struct {
 }
 
 type lineDTO struct {
-	ID                uuid.UUID  `json:"id"`
-	ItemID            *uuid.UUID `json:"item_id"`
-	Name              string     `json:"name"`
-	Description       string     `json:"description"`
-	Quantity          int64      `json:"quantity"`
-	UnitPrice         int64      `json:"unit_price"`
-	Amount            int64      `json:"amount"`
-	SerialNumber      string     `json:"serial_number"`
-	WarrantyMonths    *int       `json:"warranty_months"`
-	WarrantyExpiresOn *string    `json:"warranty_expires_on"`
+	ID                uuid.UUID   `json:"id"`
+	ItemID            *uuid.UUID  `json:"item_id"`
+	Name              string      `json:"name"`
+	Description       string      `json:"description"`
+	Quantity          json.Number `json:"quantity"`
+	Unit              string      `json:"unit"`
+	UnitPrice         int64       `json:"unit_price"`
+	Amount            int64       `json:"amount"`
+	SerialNumber      string      `json:"serial_number"`
+	WarrantyMonths    *int        `json:"warranty_months"`
+	WarrantyExpiresOn *string     `json:"warranty_expires_on"`
 }
 
 type paymentDTO struct {
@@ -99,6 +112,7 @@ type invoiceDTO struct {
 	IssueDate *string    `json:"issue_date"`
 	DueDate   *string    `json:"due_date"`
 	Notes     string     `json:"notes"`
+	Reference string     `json:"reference"`
 	BillTo    *billToDTO `json:"bill_to"`
 	totalsDTO
 	Lines     []lineDTO         `json:"lines"`
@@ -114,7 +128,7 @@ func (s *Server) toInvoiceDTO(inv domain.Invoice) invoiceDTO {
 	t := inv.Totals()
 	out := invoiceDTO{ID: inv.ID, Number: inv.Number, Status: string(inv.Status), Overdue: inv.Overdue(s.billing.Today()),
 		ClientID: inv.ClientID, Currency: inv.Currency, IssueDate: formatDate(inv.IssueDate), DueDate: formatDate(inv.DueDate),
-		Notes: inv.Notes, totalsDTO: totalsDTO{Total: t.Total, Paid: t.Paid, Balance: t.Balance},
+		Notes: inv.Notes, Reference: inv.Reference, totalsDTO: totalsDTO{Total: t.Total, Paid: t.Paid, Balance: t.Balance},
 		Lines: make([]lineDTO, len(inv.Lines)), Payments: make([]paymentDTO, len(inv.Payments)),
 		History: make([]statusChangeDTO, len(inv.History)), IssuedAt: inv.IssuedAt, VoidedAt: inv.VoidedAt,
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt}
@@ -123,7 +137,7 @@ func (s *Server) toInvoiceDTO(inv domain.Invoice) invoiceDTO {
 	}
 	for i, l := range inv.Lines {
 		out.Lines[i] = lineDTO{ID: l.ID, ItemID: l.ItemID, Name: l.Name, Description: l.Description,
-			Quantity: l.Quantity, UnitPrice: l.UnitPrice, Amount: l.Amount(), SerialNumber: l.SerialNumber,
+			Quantity: json.Number(l.Quantity.String()), Unit: l.Unit, UnitPrice: l.UnitPrice, Amount: l.Amount(), SerialNumber: l.SerialNumber,
 			WarrantyMonths: l.WarrantyMonths, WarrantyExpiresOn: formatDate(l.WarrantyExpiresOn)}
 	}
 	for i, p := range inv.Payments {
@@ -199,13 +213,14 @@ func (s *Server) listInvoices(w http.ResponseWriter, r *http.Request) error {
 }
 
 type lineInput struct {
-	ItemID         *uuid.UUID `json:"item_id"`
-	Name           string     `json:"name"`
-	Description    string     `json:"description"`
-	Quantity       int64      `json:"quantity"`
-	UnitPrice      *int64     `json:"unit_price"`
-	SerialNumber   string     `json:"serial_number"`
-	WarrantyMonths *int       `json:"warranty_months"`
+	ItemID         *uuid.UUID  `json:"item_id"`
+	Name           string      `json:"name"`
+	Description    string      `json:"description"`
+	Quantity       json.Number `json:"quantity"`
+	Unit           string      `json:"unit"`
+	UnitPrice      *int64      `json:"unit_price"`
+	SerialNumber   string      `json:"serial_number"`
+	WarrantyMonths *int        `json:"warranty_months"`
 }
 
 type draftInput struct {
@@ -213,6 +228,7 @@ type draftInput struct {
 	IssueDate *string     `json:"issue_date"`
 	DueDate   *string     `json:"due_date"`
 	Notes     string      `json:"notes"`
+	Reference string      `json:"reference"`
 	Lines     []lineInput `json:"lines"`
 }
 
@@ -226,10 +242,14 @@ func (in draftInput) toApp() (billing.DraftInput, error) {
 		return billing.DraftInput{}, err
 	}
 	d := billing.DraftInput{ClientID: in.ClientID, IssueDate: issue, DueDate: due, Notes: in.Notes,
-		Lines: make([]billing.LineInput, len(in.Lines))}
+		Reference: in.Reference, Lines: make([]billing.LineInput, len(in.Lines))}
 	for i, l := range in.Lines {
-		d.Lines[i] = billing.LineInput{ItemID: l.ItemID, Name: l.Name, Description: l.Description,
-			Quantity: l.Quantity, UnitPrice: l.UnitPrice, SerialNumber: l.SerialNumber, WarrantyMonths: l.WarrantyMonths}
+		q, err := parseQuantity("lines["+strconv.Itoa(i)+"].quantity", l.Quantity)
+		if err != nil {
+			return billing.DraftInput{}, err
+		}
+		d.Lines[i] = billing.LineInput{ItemID: l.ItemID, Name: l.Name, Description: l.Description, Quantity: q,
+			Unit: l.Unit, UnitPrice: l.UnitPrice, SerialNumber: l.SerialNumber, WarrantyMonths: l.WarrantyMonths}
 	}
 	return d, nil
 }

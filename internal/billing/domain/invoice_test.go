@@ -2,6 +2,8 @@ package domain
 
 import (
 	"errors"
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,8 +22,8 @@ func ptr[T any](v T) *T { return &v }
 
 func draft() Invoice {
 	return Invoice{Status: StatusDraft, ClientID: ptr(uuid.New()), Lines: []Line{
-		{Name: "SSD", Quantity: 2, UnitPrice: 25_000_00, WarrantyMonths: ptr(12)},
-		{Name: "Labour", Quantity: 1, UnitPrice: 5_000_00},
+		{Name: "SSD", Quantity: Whole(2), UnitPrice: 25_000_00, WarrantyMonths: ptr(12)},
+		{Name: "Labour", Quantity: Whole(1), UnitPrice: 5_000_00},
 	}}
 }
 
@@ -136,7 +138,7 @@ func TestOverdue(t *testing.T) {
 
 func TestDraftValidation(t *testing.T) {
 	d := Draft{IssueDate: ptr(date("2026-03-10")), DueDate: ptr(date("2026-03-01")), Lines: []Line{
-		{Name: "", Quantity: 0, UnitPrice: -1},
+		{Name: "", Quantity: Whole(0), UnitPrice: -1},
 		{Name: "big", Quantity: MaxQuantity, UnitPrice: MaxUnitPrice},
 	}}
 	f := d.Validate()
@@ -145,7 +147,56 @@ func TestDraftValidation(t *testing.T) {
 			t.Errorf("want error for %s, got %v", k, f)
 		}
 	}
-	if f := (Draft{Lines: []Line{{Name: "ok", Quantity: 3, UnitPrice: 100}}}).Validate(); len(f) != 0 {
+	if f := (Draft{Lines: []Line{{Name: "ok", Quantity: Whole(3), UnitPrice: 100}}}).Validate(); len(f) != 0 {
 		t.Fatalf("valid draft rejected: %v", f)
+	}
+}
+
+func TestParseQuantity(t *testing.T) {
+	for in, want := range map[string]Quantity{"1": 1000, "1.5": 1500, "0.125": 125, "2.50": 2500, "1000000": MaxQuantity, "0": 0} {
+		if got, ok := ParseQuantity(in); !ok || got != want {
+			t.Errorf("ParseQuantity(%q) = %d, %v; want %d", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", ".5", "1.2345", "-1", "+1", "1e3", "1,5", " 1", "abc", "99999999999999999999", "1000001"} {
+		if _, ok := ParseQuantity(in); ok {
+			t.Errorf("ParseQuantity(%q) accepted", in)
+		}
+	}
+}
+
+func TestQuantityString(t *testing.T) {
+	for q, want := range map[Quantity]string{1000: "1", 1500: "1.5", 125: "0.125", 2050: "2.05", MaxQuantity: "1000000"} {
+		if got := q.String(); got != want {
+			t.Errorf("%d.String() = %q, want %q", q, got, want)
+		}
+	}
+}
+
+func TestAmountRoundsHalfUp(t *testing.T) {
+	for _, c := range []struct {
+		q     Quantity
+		price int64
+		want  int64
+	}{
+		{1500, 333, 500},                  // 499.5 -> 500
+		{1500, 331, 497},                  // 496.5 -> 497
+		{1250, 100, 125},                  // exact
+		{333, 1, 0},                       // 0.333 -> 0
+		{500, 1, 1},                       // 0.5 -> 1
+		{MaxQuantity, MaxUnitPrice, 1e18}, // the caps still fit in int64
+		{Quantity(1e13), MaxUnitPrice, math.MaxInt64}, // uncapped input past int64: reported as too large
+	} {
+		if got := (Line{Quantity: c.q, UnitPrice: c.price}).Amount(); got != c.want {
+			t.Errorf("%s x %d = %d, want %d", c.q, c.price, got, c.want)
+		}
+	}
+}
+
+func TestDraftValidatesUnitAndReference(t *testing.T) {
+	d := Draft{Reference: strings.Repeat("r", 101), Lines: []Line{{Name: "x", Quantity: 500, Unit: strings.Repeat("u", 21), UnitPrice: 1}}}
+	f := d.Validate()
+	if f["reference"] == "" || f["lines[0].unit"] == "" {
+		t.Fatalf("want reference and unit errors, got %v", f)
 	}
 }

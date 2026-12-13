@@ -21,9 +21,11 @@ type Workspace struct {
 	InvoicePrefix      string
 	QuotePrefix        string
 	PaymentDetailsText string
-	Suspended          bool
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// Shows serial number and warranty fields on invoice lines (decision 0007).
+	TrackSerialsWarranties bool
+	Suspended              bool
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }
 
 type WorkspaceSummary struct {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useStore } from '@tanstack/react-form'
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ErrorNote, Loading, PageHeader, StickyAction } from '@/components/common'
 import { FieldRow, MoneyInput, TextArea, TextInput, errorText } from '@/components/fields'
 import { formatMoney, parseMoney, toMajorString } from '@/lib/money'
+import { formatQuantity, lineAmount, parseQuantity, stepQuantity, withUnit } from '@/lib/quantity'
 import { keys, useWorkspace } from '@/lib/workspace'
 
 type LineValues = {
@@ -17,9 +18,12 @@ type LineValues = {
   name: string
   description: string
   quantity: string
+  unit: string
   unit_price: string
   serial_number: string
   warranty_months: string
+  // Only steers the form: whether this line asks for a serial number and warranty.
+  tracks_serial: boolean
 }
 
 export type EditorValues = {
@@ -27,10 +31,19 @@ export type EditorValues = {
   issue_date: string
   due_date: string
   notes: string
+  reference: string
   lines: LineValues[]
 }
 
-const blankLine: LineValues = { item_id: null, name: '', description: '', quantity: '1', unit_price: '', serial_number: '', warranty_months: '' }
+const blankLine: LineValues = {
+  item_id: null, name: '', description: '', quantity: '1', unit: '', unit_price: '', serial_number: '', warranty_months: '', tracks_serial: false,
+}
+const blankValues: EditorValues = { client_id: null, issue_date: '', due_date: '', notes: '', reference: '', lines: [] }
+
+// Drafts autosaved before a field existed lack it: fill the gaps from the blanks.
+function upgrade(v: EditorValues): EditorValues {
+  return { ...blankValues, ...v, lines: v.lines.map((l) => ({ ...blankLine, ...l })) }
+}
 
 export function valuesFrom(inv: Invoice): EditorValues {
   return {
@@ -38,25 +51,28 @@ export function valuesFrom(inv: Invoice): EditorValues {
     issue_date: inv.issue_date ?? '',
     due_date: inv.due_date ?? '',
     notes: inv.notes,
+    reference: inv.reference,
     lines: inv.lines.map((l) => ({
       item_id: l.item_id,
       name: l.name,
       description: l.description,
       quantity: String(l.quantity),
+      unit: l.unit,
       unit_price: toMajorString(l.unit_price, inv.currency),
       serial_number: l.serial_number,
       warranty_months: l.warranty_months == null ? '' : String(l.warranty_months),
+      tracks_serial: l.serial_number !== '' || l.warranty_months != null,
     })),
   }
 }
 
-const quantityOf = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : NaN)
+const amountOf = (l: LineValues, currency: string) => lineAmount(parseQuantity(l.quantity) ?? 0, parseMoney(l.unit_price, currency) ?? 0)
 
 function lineErrors(l: LineValues, currency: string): Partial<Record<keyof LineValues, string>> {
   const e: Partial<Record<keyof LineValues, string>> = {}
   if (!l.name.trim()) e.name = 'Enter what you are billing for'
-  const q = quantityOf(l.quantity)
-  if (!(q >= 1 && q <= 1_000_000)) e.quantity = 'A whole number from 1'
+  if (parseQuantity(l.quantity) === null) e.quantity = 'A number like 2 or 1.5'
+  if (l.unit.trim().length > 20) e.unit = 'At most 20 characters'
   if (parseMoney(l.unit_price, currency) === null) e.unit_price = 'Enter a price, e.g. 1500.00'
   if (l.warranty_months.trim() && !/^\d{1,3}$/.test(l.warranty_months.trim())) e.warranty_months = 'Months, 0 to 120'
   return e
@@ -74,13 +90,12 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
   const storeKey = autosaveKey(w.id, invoice?.id)
   const [step, setStep] = useState<0 | 1 | 2>(invoice ? 1 : 0)
   const [submitted, setSubmitted] = useState(false)
+  // Set once the server has the draft: form state still changes after that (submission
+  // flags), and autosaving then would bring the old lines back into the next new invoice.
+  const savedToServer = useRef(false)
 
   const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(storeKey) : null
-  const initial: EditorValues = saved
-    ? (JSON.parse(saved) as EditorValues)
-    : invoice
-      ? valuesFrom(invoice)
-      : { client_id: null, issue_date: '', due_date: '', notes: '', lines: [] }
+  const initial: EditorValues = saved ? upgrade(JSON.parse(saved) as EditorValues) : invoice ? valuesFrom(invoice) : blankValues
 
   const save = useMutation({
     mutationFn: async ({ v, issue }: { v: EditorValues; issue: boolean }) => {
@@ -89,11 +104,14 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
         issue_date: v.issue_date || null,
         due_date: v.due_date || null,
         notes: v.notes,
+        reference: v.reference,
         lines: v.lines.map((l) => ({
           item_id: l.item_id,
           name: l.name.trim(),
           description: l.description,
-          quantity: quantityOf(l.quantity),
+          // Exact: formatQuantity yields a short decimal that JSON carries unchanged.
+          quantity: Number(formatQuantity(parseQuantity(l.quantity)!)),
+          unit: l.unit.trim(),
           unit_price: parseMoney(l.unit_price, currency)!,
           serial_number: l.serial_number,
           warranty_months: l.warranty_months.trim() ? Number(l.warranty_months) : null,
@@ -103,6 +121,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
       const inv = invoice
         ? await call(api.PUT('/v1/invoices/{invoiceId}', { params: { header, path: { invoiceId: invoice.id } }, body }))
         : await call(api.POST('/v1/invoices', { params: { header }, body }))
+      savedToServer.current = true
       localStorage.removeItem(storeKey)
       if (!issue) return { inv, issueError: undefined }
       // The draft is saved by now: an issue failure must not send the user back to a form
@@ -127,10 +146,16 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
     onSubmit: ({ value, meta }) => save.mutateAsync({ v: value, issue: meta.issue }),
   })
 
-  useEffect(() => form.store.subscribe(() => localStorage.setItem(storeKey, JSON.stringify(form.state.values))).unsubscribe, [form, storeKey])
+  useEffect(
+    () =>
+      form.store.subscribe(() => {
+        if (!savedToServer.current) localStorage.setItem(storeKey, JSON.stringify(form.state.values))
+      }).unsubscribe,
+    [form, storeKey],
+  )
 
   const values = useStore(form.store, (s) => s.values)
-  const total = values.lines.reduce((sum, l) => sum + (quantityOf(l.quantity) || 0) * (parseMoney(l.unit_price, currency) ?? 0), 0)
+  const total = values.lines.reduce((sum, l) => sum + amountOf(l, currency), 0)
   const linesValid = values.lines.length > 0 && values.lines.every((l) => Object.keys(lineErrors(l, currency)).length === 0)
 
   const client = useQuery({
@@ -188,6 +213,7 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
                     index={i}
                     line={line}
                     currency={currency}
+                    trackSerials={w.track_serials_warranties}
                     showErrors={submitted}
                     onChange={(patch) => form.setFieldValue(`lines[${i}]`, { ...line, ...patch })}
                     onRemove={() => lines.removeValue(i)}
@@ -200,8 +226,14 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
                       item_id: it.id,
                       name: it.name,
                       description: it.description,
+                      unit: it.unit,
                       unit_price: toMajorString(it.unit_price, currency),
-                      warranty_months: it.default_warranty_months == null ? '' : String(it.default_warranty_months),
+                      ...(w.track_serials_warranties
+                        ? {
+                            tracks_serial: it.tracks_serial || it.default_warranty_months != null,
+                            warranty_months: it.default_warranty_months == null ? '' : String(it.default_warranty_months),
+                          }
+                        : {}),
                     })
                   }
                   onCustom={() => lines.pushValue({ ...blankLine })}
@@ -221,10 +253,13 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
           <Card className="gap-0 divide-y p-0">
             {values.lines.map((l, i) => (
               <div key={i} className="flex justify-between gap-3 px-4 py-3 text-sm">
-                <span className="min-w-0 truncate">
-                  {quantityOf(l.quantity)} × {l.name}
+                <span className="min-w-0">
+                  <span className="block truncate">{l.name}</span>
+                  <span className="text-muted-foreground block tabular-nums">
+                    {withUnit(parseQuantity(l.quantity) ?? 0, l.unit.trim())} × {formatMoney(parseMoney(l.unit_price, currency) ?? 0, currency)}
+                  </span>
                 </span>
-                <span className="tabular-nums">{formatMoney(quantityOf(l.quantity) * (parseMoney(l.unit_price, currency) ?? 0), currency)}</span>
+                <span className="tabular-nums">{formatMoney(amountOf(l, currency), currency)}</span>
               </div>
             ))}
             <div className="flex justify-between px-4 py-3 font-semibold">
@@ -232,6 +267,13 @@ export function InvoiceEditor({ invoice }: { invoice?: Invoice }) {
               <span className="tabular-nums">{formatMoney(total, currency)}</span>
             </div>
           </Card>
+          <form.Field name="reference">
+            {(f) => (
+              <FieldRow id={f.name} label="Reference (optional)" hint="PO, job, project or vehicle number. Printed on the invoice." error={errorText(f.state.meta)}>
+                <TextInput id={f.name} value={f.state.value} maxLength={100} onChange={(e) => f.handleChange(e.target.value)} />
+              </FieldRow>
+            )}
+          </form.Field>
           <div className="grid grid-cols-2 gap-3">
             <form.Field name="issue_date">
               {(f) => (
@@ -306,14 +348,18 @@ function LineCard(props: {
   index: number
   line: LineValues
   currency: string
+  trackSerials: boolean
   showErrors: boolean
   onChange: (patch: Partial<LineValues>) => void
   onRemove: () => void
 }) {
-  const { index, line, currency, showErrors, onChange, onRemove } = props
+  const { index, line, currency, trackSerials, showErrors, onChange, onRemove } = props
   const err = showErrors ? lineErrors(line, currency) : {}
   const id = (f: string) => `line-${index}-${f}`
-  const q = quantityOf(line.quantity)
+  // Values already on the line stay visible even if tracking was turned off since, so
+  // they can be cleared rather than silently blocking the save.
+  const hasSerialValues = line.serial_number !== '' || line.warranty_months !== ''
+  const showSerial = hasSerialValues || (trackSerials && line.tracks_serial)
   return (
     <Card className="gap-3 p-4">
       <div className="flex items-start gap-2">
@@ -329,27 +375,41 @@ function LineCard(props: {
       <div className="grid grid-cols-[auto_1fr] gap-3">
         <FieldRow id={id('quantity')} label="Qty" error={err.quantity}>
           <div className="flex items-center">
-            <Button variant="outline" size="icon" className="size-11" aria-label="Less" onClick={() => onChange({ quantity: String(Math.max(1, (q || 1) - 1)) })}>
+            <Button variant="outline" size="icon" className="size-11" aria-label="Less" onClick={() => onChange({ quantity: stepQuantity(line.quantity, -1) })}>
               <Minus />
             </Button>
-            <TextInput id={id('quantity')} inputMode="numeric" className="h-11 w-14 text-center text-base" value={line.quantity} onChange={(e) => onChange({ quantity: e.target.value })} />
-            <Button variant="outline" size="icon" className="size-11" aria-label="More" onClick={() => onChange({ quantity: String((q || 0) + 1) })}>
+            <TextInput id={id('quantity')} inputMode="decimal" autoComplete="off" className="h-11 w-16 text-center text-base tabular-nums" value={line.quantity} onChange={(e) => onChange({ quantity: e.target.value })} />
+            <Button variant="outline" size="icon" className="size-11" aria-label="More" onClick={() => onChange({ quantity: stepQuantity(line.quantity, 1) })}>
               <Plus />
             </Button>
           </div>
         </FieldRow>
-        <FieldRow id={id('price')} label={`Unit price (${currency})`} error={err.unit_price}>
+        <FieldRow id={id('unit')} label="Unit" error={err.unit}>
+          <TextInput id={id('unit')} value={line.unit} maxLength={20} placeholder="pcs, hrs, kg" autoComplete="off" onChange={(e) => onChange({ unit: e.target.value })} />
+        </FieldRow>
+      </div>
+      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+        <FieldRow id={id('price')} label={`Price per ${line.unit.trim() || 'unit'} (${currency})`} error={err.unit_price}>
           <MoneyInput id={id('price')} value={line.unit_price} onChange={(e) => onChange({ unit_price: e.target.value })} placeholder="0.00" />
         </FieldRow>
+        <p className="text-muted-foreground pb-3 text-right text-sm tabular-nums" aria-label="Line amount">
+          {formatMoney(amountOf(line, currency), currency)}
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <FieldRow id={id('serial')} label="Serial no.">
-          <TextInput id={id('serial')} value={line.serial_number} autoCapitalize="characters" onChange={(e) => onChange({ serial_number: e.target.value })} />
-        </FieldRow>
-        <FieldRow id={id('warranty')} label="Warranty (months)" error={err.warranty_months}>
-          <TextInput id={id('warranty')} inputMode="numeric" value={line.warranty_months} onChange={(e) => onChange({ warranty_months: e.target.value })} />
-        </FieldRow>
-      </div>
+      {showSerial ? (
+        <div className="grid grid-cols-2 gap-3">
+          <FieldRow id={id('serial')} label="Serial no.">
+            <TextInput id={id('serial')} value={line.serial_number} autoCapitalize="characters" onChange={(e) => onChange({ serial_number: e.target.value })} />
+          </FieldRow>
+          <FieldRow id={id('warranty')} label="Warranty (months)" error={err.warranty_months}>
+            <TextInput id={id('warranty')} inputMode="numeric" value={line.warranty_months} onChange={(e) => onChange({ warranty_months: e.target.value })} />
+          </FieldRow>
+        </div>
+      ) : trackSerials ? (
+        <button type="button" className="text-muted-foreground justify-self-start text-sm underline" onClick={() => onChange({ tracks_serial: true })}>
+          Add serial no. or warranty
+        </button>
+      ) : null}
     </Card>
   )
 }
@@ -478,7 +538,10 @@ function ItemPicker({ onPick, onCustom }: { onPick: (it: Item) => void; onCustom
                       <span className="block font-medium">{it.name}</span>
                       <span className="text-muted-foreground block text-sm">{it.sku}</span>
                     </span>
-                    <span className="tabular-nums">{formatMoney(it.unit_price, w.currency)}</span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      {formatMoney(it.unit_price, w.currency)}
+                      {it.unit ? <span className="text-muted-foreground text-sm"> / {it.unit}</span> : null}
+                    </span>
                   </button>
                 </li>
               ))}

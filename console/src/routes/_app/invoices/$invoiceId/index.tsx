@@ -113,6 +113,7 @@ function InvoicePage() {
           ) : (
             <p className="text-muted-foreground">No client yet</p>
           )}
+          {inv.reference ? <p className="text-muted-foreground mt-2 text-sm">Reference: <span className="text-foreground">{inv.reference}</span></p> : null}
         </Card>
 
         <Card className="gap-0 divide-y p-0">
@@ -123,7 +124,7 @@ function InvoicePage() {
                 <span className="tabular-nums">{formatMoney(l.amount, cur)}</span>
               </div>
               <p className="text-muted-foreground text-sm">
-                {l.quantity} × {formatMoney(l.unit_price, cur)}
+                {l.unit ? `${l.quantity} ${l.unit}` : l.quantity} × {formatMoney(l.unit_price, cur)}
                 {l.serial_number ? ` · S/N ${l.serial_number}` : ''}
               </p>
               {l.warranty_months ? (

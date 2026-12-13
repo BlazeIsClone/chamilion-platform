@@ -168,6 +168,9 @@ paths:
                 invoice_prefix: { type: string, pattern: "^[A-Z0-9-]{1,10}$" }
                 quote_prefix: { type: string, pattern: "^[A-Z0-9-]{1,10}$" }
                 payment_details_text: { type: string, maxLength: 2000 }
+                track_serials_warranties:
+                  type: boolean
+                  description: Allow serial numbers and warranties on invoice lines. Off for new workspaces.
       responses:
         "200":
           description: Updated
@@ -782,7 +785,7 @@ components:
 
     Workspace:
       type: object
-      required: [id, name, slug, currency, invoice_prefix, quote_prefix, payment_details_text, created_at, updated_at]
+      required: [id, name, slug, currency, invoice_prefix, quote_prefix, payment_details_text, track_serials_warranties, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -791,6 +794,7 @@ components:
         invoice_prefix: { type: string }
         quote_prefix: { type: string }
         payment_details_text: { type: string }
+        track_serials_warranties: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         role: { $ref: "#/components/schemas/Role" }
@@ -821,6 +825,20 @@ components:
         link:
           type: string
           description: One-time invite link. Only returned when the invite is created.
+
+    Quantity:
+      type: number
+      description: >-
+        Up to 3 decimals, more than 0 and at most 1000000 (1.5 hours, 2.25 kg). A line's
+        amount is quantity x unit_price rounded half-up to the minor unit.
+      exclusiveMinimum: 0
+      maximum: 1000000
+      multipleOf: 0.001
+
+    Unit:
+      type: string
+      maxLength: 20
+      description: Free text printed after the quantity, like hrs, kg, m² or pcs. Empty means none.
 
     Money:
       type: integer
@@ -858,15 +876,19 @@ components:
 
     Item:
       type: object
-      required: [id, kind, name, sku, description, unit_price, default_warranty_months, archived, created_at, updated_at]
+      required: [id, kind, name, sku, description, unit, unit_price, default_warranty_months, tracks_serial, archived, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         kind: { $ref: "#/components/schemas/ItemKind" }
         name: { type: string }
         sku: { type: string }
         description: { type: string }
+        unit: { $ref: "#/components/schemas/Unit" }
         unit_price: { $ref: "#/components/schemas/Money" }
         default_warranty_months: { type: [integer, "null"] }
+        tracks_serial:
+          type: boolean
+          description: Ask for a serial number on invoice lines for this item. Used only while the workspace tracks serials and warranties.
         archived: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -879,8 +901,10 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         sku: { type: string, maxLength: 100 }
         description: { type: string, maxLength: 2000 }
+        unit: { $ref: "#/components/schemas/Unit" }
         unit_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
         default_warranty_months: { type: [integer, "null"], minimum: 0, maximum: 120 }
+        tracks_serial: { type: boolean }
         archived: { type: boolean }
 
     InvoiceStatus:
@@ -899,6 +923,10 @@ components:
         issue_date: { type: [string, "null"], format: date }
         due_date: { type: [string, "null"], format: date }
         notes: { type: string, maxLength: 2000 }
+        reference:
+          type: string
+          maxLength: 100
+          description: The customer's PO number, a job, project or vehicle number; printed on the invoice.
         lines:
           type: array
           maxItems: 200
@@ -907,13 +935,17 @@ components:
             additionalProperties: false
             required: [quantity]
             description: >-
-              With item_id, omitted name, description, unit_price and warranty_months are
-              copied from the catalog item. Without it, name and unit_price are required.
+              With item_id, omitted name, description, unit, unit_price and warranty_months
+              are copied from the catalog item (the warranty only while the workspace tracks
+              serials and warranties). Without it, name and unit_price are required.
+              serial_number and warranty_months are rejected while the workspace does not
+              track serials and warranties.
             properties:
               item_id: { type: [string, "null"], format: uuid }
               name: { type: string, maxLength: 200 }
               description: { type: string, maxLength: 2000 }
-              quantity: { type: integer, format: int64, minimum: 1, maximum: 1000000 }
+              quantity: { $ref: "#/components/schemas/Quantity" }
+              unit: { $ref: "#/components/schemas/Unit" }
               unit_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
               serial_number: { type: string, maxLength: 100 }
               warranty_months: { type: [integer, "null"], minimum: 0, maximum: 120 }
@@ -939,9 +971,10 @@ components:
       allOf:
         - $ref: "#/components/schemas/InvoiceSummary"
         - type: object
-          required: [notes, bill_to, lines, payments, history, issued_at, voided_at, updated_at]
+          required: [notes, reference, bill_to, lines, payments, history, issued_at, voided_at, updated_at]
           properties:
             notes: { type: string }
+            reference: { type: string }
             bill_to:
               description: The client's details as they were when the invoice was issued
               oneOf:
@@ -957,13 +990,14 @@ components:
               type: array
               items:
                 type: object
-                required: [id, item_id, name, description, quantity, unit_price, amount, serial_number, warranty_months, warranty_expires_on]
+                required: [id, item_id, name, description, quantity, unit, unit_price, amount, serial_number, warranty_months, warranty_expires_on]
                 properties:
                   id: { type: string, format: uuid }
                   item_id: { type: [string, "null"], format: uuid }
                   name: { type: string }
                   description: { type: string }
-                  quantity: { type: integer, format: int64 }
+                  quantity: { $ref: "#/components/schemas/Quantity" }
+                  unit: { $ref: "#/components/schemas/Unit" }
                   unit_price: { $ref: "#/components/schemas/Money" }
                   amount: { $ref: "#/components/schemas/Money" }
                   serial_number: { type: string }

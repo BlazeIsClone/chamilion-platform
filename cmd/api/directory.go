@@ -28,11 +28,12 @@ func (d directory) Client(ctx context.Context, id uuid.UUID) (billing.ClientInfo
 
 func (d directory) Item(ctx context.Context, id uuid.UUID) (billing.ItemInfo, error) {
 	it, err := d.catalog.Get(ctx, id)
-	return billing.ItemInfo{Name: it.Name, Description: it.Description, UnitPrice: it.UnitPrice,
+	return billing.ItemInfo{Name: it.Name, Description: it.Description, Unit: it.Unit, UnitPrice: it.UnitPrice,
 		DefaultWarrantyMonths: it.DefaultWarrantyMonths, Archived: it.Archived}, err
 }
 
 func (d directory) Workspace(ctx context.Context) (billing.WorkspaceInfo, error) {
 	ws, err := d.identity.GetWorkspace(ctx)
-	return billing.WorkspaceInfo{Currency: ws.Currency, InvoicePrefix: ws.InvoicePrefix}, err
+	return billing.WorkspaceInfo{Currency: ws.Currency, InvoicePrefix: ws.InvoicePrefix,
+		TrackSerialsWarranties: ws.TrackSerialsWarranties}, err
 }

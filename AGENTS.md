@@ -63,7 +63,10 @@ checks this automatically: follow it and catch it in review.
   types. Use `$1` parameters for short queries and `pgx.NamedArgs` (`@name`) when there
   are several. Select explicit columns, never `*`. Tenant-owned queries also filter on
   `app_current_tenant()`; RLS is the second guard, not the only one.
-- Migrations are additive first; destructive cleanup ships in a later release.
+- Until the first production release, change the migration that created a table instead
+  of adding a new one, and rebuild local databases (`goose reset`, then `make migrate`).
+  After that release, migrations are additive first; destructive cleanup ships in a later
+  release.
 
 ## Comments: explain why, not what
 Code says what it does; a comment is only for what the code cannot say. Applies to Go,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -12,12 +13,14 @@ import (
 )
 
 type lineResp struct {
-	ItemID            *uuid.UUID `json:"item_id"`
-	Name              string     `json:"name"`
-	UnitPrice         int64      `json:"unit_price"`
-	Amount            int64      `json:"amount"`
-	WarrantyMonths    *int       `json:"warranty_months"`
-	WarrantyExpiresOn *string    `json:"warranty_expires_on"`
+	ItemID            *uuid.UUID  `json:"item_id"`
+	Name              string      `json:"name"`
+	Quantity          json.Number `json:"quantity"`
+	Unit              string      `json:"unit"`
+	UnitPrice         int64       `json:"unit_price"`
+	Amount            int64       `json:"amount"`
+	WarrantyMonths    *int        `json:"warranty_months"`
+	WarrantyExpiresOn *string     `json:"warranty_expires_on"`
 }
 
 type invoiceDetail struct {
@@ -26,6 +29,7 @@ type invoiceDetail struct {
 	Status    string    `json:"status"`
 	Overdue   bool      `json:"overdue"`
 	Currency  string    `json:"currency"`
+	Reference string    `json:"reference"`
 	IssueDate *string   `json:"issue_date"`
 	BillTo    *struct {
 		Name  string `json:"name"`
@@ -53,7 +57,8 @@ func newBillingShop(t *testing.T) billingShop {
 	owner := as(t, "owner-"+s)
 	ws := owner.createWorkspace("Shop " + s)
 	owner = owner.in(ws.ID)
-	owner.must("PATCH", "/v1/workspace", map[string]any{"invoice_prefix": "PC", "currency": "LKR"}, 200, nil)
+	owner.must("PATCH", "/v1/workspace", map[string]any{"invoice_prefix": "PC", "currency": "LKR",
+		"track_serials_warranties": true}, 200, nil)
 	staff, viewer := as(t, "staff-"+s), as(t, "viewer-"+s)
 	join(t, owner, staff, "staff")
 	join(t, owner, viewer, "viewer")
@@ -240,5 +245,57 @@ func TestConcurrentIssueNumbersHaveNoGaps(t *testing.T) {
 		if want := fmt.Sprintf("PC-%05d", i+1); got != want {
 			t.Fatalf("numbers %v: position %d is %q, want %q", numbers, i, got, want)
 		}
+	}
+}
+
+// A business that sells by the hour or by weight, with serial numbers and warranties off.
+func TestLinesForAnyTrade(t *testing.T) {
+	needDB(t)
+	b := newBillingShop(t)
+	b.owner.must("PATCH", "/v1/workspace", map[string]any{"track_serials_warranties": false}, 200, nil)
+	b.staff.must("PATCH", "/v1/workspace", map[string]any{"track_serials_warranties": true}, 403, nil)
+	var r idResp
+	b.staff.must("POST", "/v1/items", map[string]any{"kind": "service", "name": "Design work",
+		"unit": "hrs", "unit_price": 3_333, "default_warranty_months": 6}, 201, &r)
+	design := r.ID
+
+	b.staff.must("POST", "/v1/invoices", map[string]any{"lines": []map[string]any{
+		{"item_id": design, "quantity": 1, "serial_number": "SN1"}}}, 422, nil)
+	b.staff.must("POST", "/v1/invoices", map[string]any{"lines": []map[string]any{
+		{"name": "x", "quantity": 1, "unit_price": 1, "warranty_months": 3}}}, 422, nil)
+	for _, q := range []any{0, -1, 1.2345, 1e7, "abc"} {
+		b.staff.must("POST", "/v1/invoices", map[string]any{"lines": []map[string]any{
+			{"name": "x", "quantity": q, "unit_price": 1}}}, 422, nil)
+	}
+	b.staff.must("POST", "/v1/invoices", map[string]any{"reference": strings.Repeat("r", 101)}, 422, nil)
+
+	var inv invoiceDetail
+	b.staff.must("POST", "/v1/invoices", map[string]any{"client_id": b.clientID, "reference": " PO-7781 ",
+		"lines": []map[string]any{
+			{"item_id": design, "quantity": 1.5},
+			{"name": "Rice", "quantity": 2.25, "unit": "kg", "unit_price": 33_333},
+			{"name": "Labour", "quantity": 0.1, "unit_price": 5},
+		}}, 201, &inv)
+	l := inv.Lines
+	if inv.Reference != "PO-7781" || l[0].Unit != "hrs" || l[0].Quantity != "1.5" || l[0].WarrantyMonths != nil {
+		t.Fatalf("reference, unit or warranty default: %+v", inv)
+	}
+	// 1.5 x 33.33 = 49.995 -> 50.00; 2.25 x 333.33 = 749.9925 -> 749.99; 0.1 x 0.05 = 0.005 -> 0.01
+	if l[0].Amount != 5_000 || l[1].Amount != 74_999 || l[2].Amount != 1 || l[1].Quantity != "2.25" || l[2].Quantity != "0.1" {
+		t.Fatalf("line amounts: %+v", l)
+	}
+	if inv.Total != 80_000 {
+		t.Fatalf("total: %d", inv.Total)
+	}
+	var list struct{ Items []invoiceDetail }
+	b.staff.must("GET", "/v1/invoices", nil, 200, &list)
+	if len(list.Items) != 1 || list.Items[0].Total != inv.Total {
+		t.Fatalf("list total differs from the invoice: %+v", list.Items)
+	}
+
+	b.staff.must("POST", invPath(inv.ID, "/issue"), nil, 200, &inv)
+	if _, err := env.Super.Exec(context.Background(),
+		"UPDATE invoices SET reference = 'changed' WHERE id = $1", inv.ID); err == nil {
+		t.Fatal("database allowed changing the reference of an issued invoice")
 	}
 }

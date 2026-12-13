@@ -49,3 +49,15 @@ export function NativeSelect(props: ComponentProps<'select'>) {
     />
   )
 }
+
+export function CheckboxRow({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label htmlFor={id} className="bg-card flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border p-3">
+      <input id={id} type="checkbox" className="accent-primary mt-0.5 size-5 shrink-0" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="grid gap-0.5">
+        <span className="text-sm font-medium">{label}</span>
+        {hint ? <span className="text-muted-foreground text-sm">{hint}</span> : null}
+      </span>
+    </label>
+  )
+}

@@ -44,7 +44,10 @@ function Items() {
                     {it.default_warranty_months ? ` · ${it.default_warranty_months} mo warranty` : ''}
                   </span>
                 </span>
-                <span className="tabular-nums">{formatMoney(it.unit_price, w.currency)}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {formatMoney(it.unit_price, w.currency)}
+                  {it.unit ? <span className="text-muted-foreground text-sm"> / {it.unit}</span> : null}
+                </span>
               </Link>
             </li>
           ))}

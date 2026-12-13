@@ -62,6 +62,7 @@ func newFixture(t *testing.T) *fixture {
 	f.bob.must("POST", "/v1/clients", map[string]any{"name": "Bravo client " + s, "email": "bravo-client-" + s + "@example.test",
 		"phone": "+94 77 " + s, "address": "Bravo street " + s}, 201, &r)
 	f.clientB = r.ID
+	f.bob.must("PATCH", "/v1/workspace", map[string]any{"track_serials_warranties": true}, 200, nil)
 	f.bob.must("POST", "/v1/items", map[string]any{"kind": "product", "name": "Bravo item " + s,
 		"sku": "SKU-" + s, "unit_price": 123456, "default_warranty_months": 12}, 201, &r)
 	f.itemB = r.ID

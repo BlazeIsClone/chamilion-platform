@@ -13,7 +13,7 @@ product name, domain and look come from a brand config file, never from code. Re
 - Identity: users, workspaces, memberships, invites, roles and permissions, last-owner protection
 - Every table app_rw can reach has `FORCE ROW LEVEL SECURITY`; policies fail closed when no tenant is set
 - `platform/`: config, brand, request context, a single error type, slog JSON logs (request_id, workspace_id, user_id, source on every line), `WithTenantTx` / `WithUserTx`, WorkOS + dev auth
-- Billing: clients, a catalog of products and services, invoices (draft, issue, void) with serial numbers and warranties, payments that drive the status (decision 0005)
+- Billing: clients, a catalog of products and services, invoices (draft, issue, void) with decimal quantities, units and an optional reference, serial numbers and warranties as a per-business option (decision 0007), payments that drive the status (decision 0005)
 - REST: `/healthz`, `/config`, `/v1/me`, workspaces, members, invites, clients, items, invoices, payments (see `api/openapi.yaml`)
 - Console (`console/`): mobile-first app with a thin BFF (session cookie, CSRF, one proxy route; decision 0006). Dashboard, invoices (client → lines → review in one flow, drafts autosaved on the device), payments, clients, catalog, business settings, workspace switcher, invite links, PWA manifest and service worker
 - Cross-tenant leak suite (`internal/leaktest`): schema guard, DB-level RLS probe, per-route attacks, and a coverage test that fails if any route lacks a leak case
@@ -68,11 +68,13 @@ api $ALICE $A -X PATCH localhost:8080/v1/workspace/members/$ALICE_ID -d '{"role"
 Continuing in the same shell: bob (staff) bills a customer, alice records the payment.
 Amounts are minor units, so `2500000` is 25,000.00.
 ```sh
+# this shop sells hardware, so alice (owner) turns on serial numbers and warranties
+api $ALICE $A -X PATCH localhost:8080/v1/workspace -d '{"track_serials_warranties":true}' | jq .track_serials_warranties
 C=$(api $BOB $A -X POST localhost:8080/v1/clients -d '{"name":"Nimal Perera","phone":"+94 77 123 4567"}' | jq -r .id)
 I=$(api $BOB $A -X POST localhost:8080/v1/items -d '{"kind":"product","name":"1TB SSD","unit_price":2500000,"default_warranty_months":12}' | jq -r .id)
 
 # a draft: the SSD line takes its price and warranty from the catalog
-INV=$(api $BOB $A -X POST localhost:8080/v1/invoices -d "{\"client_id\":\"$C\",\"lines\":[{\"item_id\":\"$I\",\"quantity\":2,\"serial_number\":\"S3Z9NB0K\"},{\"name\":\"Installation\",\"quantity\":1,\"unit_price\":250000}]}" | jq -r .id)
+INV=$(api $BOB $A -X POST localhost:8080/v1/invoices -d "{\"client_id\":\"$C\",\"lines\":[{\"item_id\":\"$I\",\"quantity\":2,\"serial_number\":\"S3Z9NB0K\"},{\"name\":\"Installation\",\"quantity\":1.5,\"unit\":\"hrs\",\"unit_price\":250000}],\"reference\":\"PO-1182\"}" | jq -r .id)
 
 # issue: number INV-00001 (the workspace prefix), bill-to snapshot, warranty expiry
 api $BOB $A -X POST localhost:8080/v1/invoices/$INV/issue | jq '{number, status, total, lines: [.lines[] | {name, amount, warranty_expires_on}]}'
@@ -83,17 +85,19 @@ api $BOB $A -X PUT localhost:8080/v1/invoices/$INV -d '{"notes":"changed"}'
 # more than the balance is refused (409); a part payment, then the rest
 api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":9999999,"method":"cash"}'
 api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":2000000,"method":"cash"}' | jq '{status, paid, balance}'
-api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":3250000,"method":"bank_transfer","reference":"TRX-1"}' | jq '{status, paid, balance}'
+api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":3375000,"method":"bank_transfer","reference":"TRX-1"}' | jq '{status, paid, balance}'
 ```
 
 ## Demo (M2)
 With `make run-api` and `make run-console` running, open http://localhost:3000 (a phone-sized
 window shows the intended layout):
 1. Sign in as any development user, e.g. `maya`, and create a business.
-2. In Business settings, set an invoice prefix and payment details.
-3. Catalog → New item: a product with a price and a 36-month warranty.
-4. Home → New invoice: add a new client, add the item from the catalog (set a serial
-   number), add a custom line, review, Issue. The number, bill-to and warranty dates appear.
+2. In Business settings, set an invoice prefix and payment details. Serial numbers and
+   warranties stay off unless you tick them.
+3. Catalog → New item: a service priced per `hr`.
+4. Home → New invoice: add a new client, add the item with quantity `1.5`, add a custom
+   line, give a reference such as a PO number, review, Issue. The number, bill-to and the
+   rounded line amounts appear.
 5. Record a part payment: the invoice shows "Part paid" and Home shows the outstanding balance.
 6. Sign in as someone else in a private window: they see only their own workspaces.
 
