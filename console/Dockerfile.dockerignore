@@ -1,0 +1,5 @@
+*
+!console
+!config/brand.json
+console/node_modules
+console/dist

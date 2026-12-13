@@ -8,17 +8,19 @@ product name, domain and look come from a brand config file, never from code. Re
 - Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `api/openapi.yaml`)
 - Frontends, each self-contained and deployed separately: [`console/`](console/) (workspace app, M2), [`admin/`](admin/) (super admin UI, later), [`web/`](web/) (landing site, later)
 
-## Status: M1 (core billing)
+## Status: M2 (customer frontend)
 - Postgres roles: `app_migrate` (owner), `app_rw` (API, subject to RLS), `app_admin` (cross-tenant reads, audited), `app_definer` (owns the few allowlisted SECURITY DEFINER functions)
 - Identity: users, workspaces, memberships, invites, roles and permissions, last-owner protection
 - Every table app_rw can reach has `FORCE ROW LEVEL SECURITY`; policies fail closed when no tenant is set
 - `platform/`: config, brand, request context, a single error type, slog JSON logs (request_id, workspace_id, user_id, source on every line), `WithTenantTx` / `WithUserTx`, WorkOS + dev auth
 - Billing: clients, a catalog of products and services, invoices (draft, issue, void) with serial numbers and warranties, payments that drive the status (decision 0005)
 - REST: `/healthz`, `/config`, `/v1/me`, workspaces, members, invites, clients, items, invoices, payments (see `api/openapi.yaml`)
+- Console (`console/`): mobile-first app with a thin BFF (session cookie, CSRF, one proxy route; decision 0006). Dashboard, invoices (client → lines → review in one flow, drafts autosaved on the device), payments, clients, catalog, business settings, workspace switcher, invite links, PWA manifest and service worker
 - Cross-tenant leak suite (`internal/leaktest`): schema guard, DB-level RLS probe, per-route attacks, and a coverage test that fails if any route lacks a leak case
 
 ## Prerequisites
-Go 1.26+, Docker (for local Postgres and the DB tests). On WSL, enable Docker Desktop's
+Go 1.26+, Node 24 with corepack (for `console/`), Docker (for local Postgres and the DB
+tests). On WSL, enable Docker Desktop's
 WSL integration for your distro.
 
 ## Run locally
@@ -27,6 +29,7 @@ cp .env.example .env
 make up          # Postgres 17 + roles + database `app`
 make migrate     # goose migrations as app_migrate
 make run-api     # :8080, dev auth mode
+make run-console # :3000 in another terminal; open http://localhost:3000
 ```
 
 ## Tests
@@ -82,6 +85,17 @@ api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":999
 api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":2000000,"method":"cash"}' | jq '{status, paid, balance}'
 api $ALICE $A -X POST localhost:8080/v1/invoices/$INV/payments -d '{"amount":3250000,"method":"bank_transfer","reference":"TRX-1"}' | jq '{status, paid, balance}'
 ```
+
+## Demo (M2)
+With `make run-api` and `make run-console` running, open http://localhost:3000 (a phone-sized
+window shows the intended layout):
+1. Sign in as any development user, e.g. `maya`, and create a business.
+2. In Business settings, set an invoice prefix and payment details.
+3. More → Catalog → New item: a product with a price and a 36-month warranty.
+4. Home → New invoice: add a new client, add the item from the catalog (set a serial
+   number), add a custom line, review, Issue. The number, bill-to and warranty dates appear.
+5. Record a part payment: the invoice shows "Part paid" and Home shows the outstanding balance.
+6. Sign in as someone else in a private window: they see only their own workspaces.
 
 ## Branding
 `config/brand.json` is the neutral development brand. A real deployment supplies its own

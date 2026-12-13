@@ -1,7 +1,7 @@
 # Multi-step logic lives in scripts/ so CI runs exactly the same commands.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down migrate migrate-down migrate-status lint test test-short run-api devtoken api-client
+.PHONY: help up down migrate migrate-down migrate-status lint test test-short run-api run-console devtoken api-client
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -35,6 +35,9 @@ test-short: ## Unit tests only (no database)
 
 run-api: ## Run the API with settings from .env
 	@./scripts/run-api.sh
+
+run-console: ## Run the console (frontend + BFF) on :3000 with settings from .env
+	@./scripts/run-console.sh
 
 # AS is also make's built-in assembler variable (default "as"): only honor a user-supplied value.
 devtoken: ## Mint a dev bearer token: make devtoken AS=alice

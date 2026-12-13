@@ -43,7 +43,8 @@ checks this automatically: follow it and catch it in review.
 - Adding a route: add it to `api/openapi.yaml` and add a leak case in
   `internal/leaktest/api_test.go`. Tests fail otherwise.
 - The frontend BFF holds the session and forwards requests. No business logic, no DB
-  access, no tenant logic.
+  access, no tenant logic. In `console/` that is one proxy route (decision 0006): a new
+  API endpoint needs no BFF change.
 
 ## Go conventions and known traps
 - Context boundaries (decision 0004, enforced by depguard in `make lint`): `domain` is pure
@@ -84,6 +85,8 @@ SQL, shell and config files alike.
 ```sh
 make lint   # gofmt, go vet, golangci-lint (same as CI)
 make test   # everything incl. the cross-tenant leak suite (needs Docker)
+# when console/ changed, in console/:
+pnpm run typecheck && pnpm run test && pnpm run build
 ```
 Set `APP_TEST_LOG=1` to see server logs while debugging tests.
 

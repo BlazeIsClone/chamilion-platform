@@ -26,6 +26,12 @@ load_env() {
   done < "$file"
 }
 
+# pnpm resolves its version from the package.json in the current directory, so callers
+# cd into the app first; corepack stands in when pnpm itself is not installed.
+run_pnpm() {
+  if command -v pnpm >/dev/null; then pnpm "$@"; else corepack pnpm "$@"; fi
+}
+
 die() {
   echo "$(basename "$0"): $*" >&2
   exit 1

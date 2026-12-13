@@ -26,7 +26,7 @@ for app in "${targets[@]}"; do
   [[ " ${APPS[*]} " == *" $app "* ]] || die "unknown app '$app' (one of: ${APPS[*]})"
   [[ -f "$app/package.json" ]] || die "$app has no package.json yet"
   echo "==> $app: pnpm run gen:api"
-  pnpm --dir "$app" run gen:api
+  (cd "$app" && { [[ -d node_modules ]] || run_pnpm install --frozen-lockfile; } && run_pnpm run gen:api)
   if $check && [[ -n "$(git status --porcelain -- "$app")" ]]; then
     git status --short -- "$app" >&2
     die "$app: generated API client is stale; run 'make api-client' and commit"
