@@ -1,7 +1,8 @@
 # Invoice platform
 
 Mobile-first invoicing for small businesses, with a built-in MCP server. White label: the
-product name, domain and look come from `config/brands/*.json`, never from code.
+product name, domain and look come from a brand config file, never from code. Read
+[AGENTS.md](AGENTS.md) before changing anything.
 
 - Spec: [docs/spec.md](docs/spec.md) · Decisions: [docs/decisions/](docs/decisions/)
 - Go backend at the repo root (`cmd/`, `internal/`, `migrations/`, `queries/`, `api/openapi.yaml`)
@@ -32,7 +33,6 @@ make run-api     # :8080, dev auth mode
 make test-short  # unit tests, no database
 make test        # everything, incl. the leak suite (testcontainers starts Postgres)
 APP_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres make test   # reuse a server instead
-BRAND_DENYLIST=somebrand make check-brand
 ```
 Adding a route? Add it to `api/openapi.yaml` and add a leak case in
 `internal/leaktest/api_test.go`. CI fails otherwise.
@@ -60,7 +60,7 @@ ALICE_ID=$(api $ALICE "" localhost:8080/v1/me | jq -r .user.id)
 api $ALICE $A -X PATCH localhost:8080/v1/workspace/members/$ALICE_ID -d '{"role":"admin"}'
 ```
 
-## Brand check
-CI reads the denylist from the repository variable `BRAND_DENYLIST` (comma-separated) so
-brand names never appear in the repo. Set it in GitHub → Settings → Variables before the
-first CI run, or the `brand` job fails.
+## Branding
+`config/brand.json` is the neutral development brand. A real deployment supplies its own
+brand file through `APP_BRAND_FILE` (mounted or fetched at deploy time), so real brand
+names never live in this repo. See [AGENTS.md](AGENTS.md) and spec §1a.

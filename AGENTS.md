@@ -1,0 +1,65 @@
+# AGENTS.md
+
+Rules for anyone changing this repo, people and coding agents alike. `docs/spec.md` is the
+source of truth; this file is the short version of what must not be broken. When the two
+disagree, the spec wins and this file should be fixed.
+
+## Layout
+- Go backend at the root: `cmd/`, `internal/`, `migrations/` (goose), `queries/` (sqlc),
+  `api/openapi.yaml`. Bounded contexts in `internal/` follow `domain / app / infra`.
+- Frontends are flat, self-contained apps: `console/` (workspace app), `admin/` (super admin
+  UI), `web/` (landing site). No pnpm workspace, no root `package.json`. Each app has its own
+  lockfile and Dockerfile, deploys on its own, and generates its own API client from
+  `api/openapi.yaml` (`make api-client`).
+- Multi-step tooling lives in `scripts/`; the Makefile and CI call those scripts. Run
+  `make` to list targets.
+
+## White label
+The same code ships under different brands, so the codebase stays brand-neutral. Nothing
+checks this automatically: follow it and catch it in review.
+- No product or brand names in code, comments, tests, fixtures, folder or package names,
+  DB/role names, env vars, Docker images, CSS classes or commit messages. Use neutral names
+  (env prefix `APP_`, database `app`).
+- User-facing brand strings come from the brand config, never from string literals.
+- `config/brand.json` is the only brand file in the repo: a neutral development brand.
+  Real brand files are supplied per deployment (`APP_BRAND_FILE` for the API; the same
+  file at build time for frontend assets) and are never committed.
+- Exception: "Chamilion" is the internal project and repository name, not a brand. It may
+  appear in the Go module path and repository metadata only.
+- Two layers, do not mix them up: the **platform brand** (the app's own name and look, from
+  the brand config) and the **workspace brand** (each customer's business details on their
+  invoices, stored in `workspaces`).
+
+## Tenancy (never weaken)
+- Every tenant-owned table has `tenant_id`, `ENABLE` + `FORCE ROW LEVEL SECURITY`, and
+  policies that fail closed when no tenant is set. The schema guard test fails otherwise.
+- Tenant data is reached only through `WithTenantTx` / `WithUserTx`. The API connects as
+  `app_rw`, which is subject to RLS.
+- Crossing tenants is allowed only in the allowlisted `SECURITY DEFINER` functions owned
+  by `app_definer`. They derive the acting user from `app.user_id`, never from an argument.
+- MCP tools and API handlers never accept a tenant or workspace id as an argument; the
+  workspace comes from the session or token and is checked against `memberships`.
+- Adding a route: add it to `api/openapi.yaml` and add a leak case in
+  `internal/leaktest/api_test.go`. Tests fail otherwise.
+- The frontend BFF holds the session and forwards requests. No business logic, no DB
+  access, no tenant logic.
+
+## Go conventions and known traps
+- `domain` packages do no I/O and import nothing from `infra` or `transport`.
+- Return errors with `errs.Normalize(err)`, not `errs.From(err)`: `From` returns `*Error`,
+  and a nil `*Error` returned as `error` is not nil. Use `From` only to inspect `Kind`.
+- Migrations run as `app_migrate`. Giving an object to another owner (`ALTER ... OWNER TO
+  app_definer`) needs that role to hold `CREATE` on the schema: grant it for the statement
+  and revoke it straight after.
+- Migrations are additive first; destructive cleanup ships in a later release.
+
+## Before you finish
+```sh
+make lint   # gofmt, go vet, golangci-lint, sqlc drift (same as CI)
+make test   # everything incl. the cross-tenant leak suite (needs Docker)
+```
+Set `APP_TEST_LOG=1` to see server logs while debugging tests.
+
+## Commits
+Commits are authored by the repository owner's own git identity: no co-author or tool
+attribution trailers. Keep brand names out of commit messages.

@@ -2,7 +2,7 @@
 # Multi-step logic lives in scripts/ so CI runs exactly the same commands.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down migrate migrate-down migrate-status sqlc sqlc-check lint test test-short run-api devtoken check-brand api-client
+.PHONY: help up down migrate migrate-down migrate-status sqlc sqlc-check lint test test-short run-api devtoken api-client
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -46,6 +46,3 @@ run-api: ## Run the API with settings from .env
 # AS is also make's built-in assembler variable (default "as"): only honor a user-supplied value.
 devtoken: ## Mint a dev bearer token: make devtoken AS=alice
 	@./scripts/devtoken.sh "$(if $(filter command line environment,$(origin AS)),$(AS))"
-
-check-brand: ## Fail if a brand name leaks outside config/brands (BRAND_DENYLIST=...)
-	@./scripts/check-brand.sh

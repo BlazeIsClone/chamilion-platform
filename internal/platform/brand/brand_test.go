@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestShippedBrandFilesAreValid(t *testing.T) {
-	if _, err := Load("../../../config/brands/default.json"); err != nil {
+func TestShippedBrandFileIsValid(t *testing.T) {
+	if _, err := Load("../../../config/brand.json"); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -12,12 +12,12 @@ The codebase is brand-neutral. The product name, domain and look are configurati
 
 ### Rules
 - No brand names in code: not in Go module paths, package names, folder names, DB/schema/role names, env var prefixes, Docker images, CSS classes, test fixtures, comments or commit messages. Use neutral names (module `github.com/<org>/<repo>`, env prefix `APP_`, DB `app`).
-- **Exception: "Chamilion" is the internal project and repository name, not a platform brand.** It may appear in the Go module path (`github.com/blazeisclone/chamilion-platform`) and repository metadata. It must never be added to `BRAND_DENYLIST`, and it must not be used as a deployment brand or in user-facing strings, folder or package names, DB/role names or env vars. If Chamilion is ever offered as a customer-facing brand, rename the module first.
+- **Exception: "Chamilion" is the internal project and repository name, not a platform brand.** It may appear in the Go module path (`github.com/blazeisclone/chamilion-platform`) and repository metadata. It must not be used as a deployment brand or in user-facing strings, folder or package names, DB/role names or env vars. If Chamilion is ever offered as a customer-facing brand, rename the module first.
 - All user-facing brand strings come from config, never string literals.
-- CI fails the build if a brand name (case-insensitive) appears in the repo outside the brand config files (`scripts/check-brand.sh`, denylist supplied by the `BRAND_DENYLIST` CI variable).
+- These rules are a documented convention, not a CI check: they are written down for people and agents in `AGENTS.md` and checked in review.
 
 ### Platform branding config (one per deployment)
-Loaded from a config file at startup (`APP_BRAND_FILE`, see `config/brands/`) and exposed to the frontend via `GET /config` (or build-time env for static assets):
+The repo holds one neutral development brand, `config/brand.json`. Real brand files live outside the repo and are supplied per deployment: the API reads `APP_BRAND_FILE` at startup, and each frontend build takes the same file for build-time assets (logo, PWA icons, title). The API loads the file and exposes it to the frontend via `GET /config` (or build-time env for static assets):
 
 | Key | Used in |
 |---|---|
@@ -153,10 +153,10 @@ internal/
 migrations/            # goose
 queries/               # sqlc .sql files per context
 db/                    # cluster bootstrap (roles, database)
-config/brands/         # platform brand configs (white label)
+config/brand.json      # neutral development brand (real brands are supplied per deployment)
 console/               # workspace app for users (TanStack Start BFF), own generated client
 admin/                 # later: super admin UI
-web/                   # later: public landing site (white label: copy and look from config/brands)
+web/                   # later: public landing site (white label: copy and look from the brand config)
 ```
 
 Each bounded context follows `domain / app / infra`. Contexts talk through app-layer interfaces, not each other's tables.
@@ -346,7 +346,7 @@ Each milestone ends with: tests passing (including leak tests), a short README u
 - Email provider for sending invoices and reminders
 - AWS region
 - Payment gateway (PayHere / LankaQR) for after the MVP
-- First brand config to ship with for the pilots (name, domain, logo, colors). Dev uses the neutral `config/brands/default.json`.
+- First brand config to ship with for the pilots (name, domain, logo, colors). Dev uses the neutral `config/brand.json`; real brand files are supplied per deployment, not committed.
 
 ## 16. Pilot success metrics (instrument these)
 
