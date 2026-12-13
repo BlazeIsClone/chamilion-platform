@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/example/invoice/internal/audit"
-	"github.com/example/invoice/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/audit"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
 )
 
 // Store opens transactions with the right RLS scope. Implemented in identity/infra.

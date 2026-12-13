@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/example/invoice/internal/platform/auth"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
 )
 
 func main() {

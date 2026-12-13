@@ -5,10 +5,10 @@ package http
 import (
 	"net/http"
 
-	"github.com/example/invoice/internal/identity/app"
-	"github.com/example/invoice/internal/platform/auth"
-	"github.com/example/invoice/internal/platform/brand"
-	"github.com/example/invoice/internal/platform/errs"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/brand"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
 )
 
 // Scope is the authentication level a route needs.

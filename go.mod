@@ -1,4 +1,4 @@
-module github.com/example/invoice
+module github.com/blazeisclone/chamilion-platform
 
 go 1.26.2
 

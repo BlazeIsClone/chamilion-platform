@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/example/invoice/internal/identity/domain"
-	"github.com/example/invoice/internal/platform/errs"
-	"github.com/example/invoice/internal/platform/reqctx"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
 // ---- response DTOs (mirrored in api/openapi.yaml) ----

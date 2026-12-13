@@ -11,7 +11,8 @@ A mobile-first invoicing app for small businesses and freelancers in Sri Lanka, 
 The codebase is brand-neutral. The product name, domain and look are configuration, so the same code can ship under different brands.
 
 ### Rules
-- No brand names in code: not in Go module paths, package names, folder names, DB/schema/role names, env var prefixes, Docker images, CSS classes, test fixtures, comments or commit messages. Use neutral names (module `github.com/<org>/invoice`, env prefix `APP_`, DB `app`).
+- No brand names in code: not in Go module paths, package names, folder names, DB/schema/role names, env var prefixes, Docker images, CSS classes, test fixtures, comments or commit messages. Use neutral names (module `github.com/<org>/<repo>`, env prefix `APP_`, DB `app`).
+- **Exception: "Chamilion" is the internal project and repository name, not a platform brand.** It may appear in the Go module path (`github.com/blazeisclone/chamilion-platform`) and repository metadata. It must never be added to `BRAND_DENYLIST`, and it must not be used as a deployment brand or in user-facing strings, folder or package names, DB/role names or env vars. If Chamilion is ever offered as a customer-facing brand, rename the module first.
 - All user-facing brand strings come from config, never string literals.
 - CI fails the build if a brand name (case-insensitive) appears in the repo outside the brand config files (`scripts/check-brand.sh`, denylist supplied by the `BRAND_DENYLIST` CI variable).
 

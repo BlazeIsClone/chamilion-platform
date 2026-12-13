@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/example/invoice/internal/platform/reqctx"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
 func New(w io.Writer, level slog.Level) *slog.Logger {

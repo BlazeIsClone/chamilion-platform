@@ -23,8 +23,8 @@ import (
 	"github.com/pressly/goose/v3"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/example/invoice/internal/platform/db"
-	"github.com/example/invoice/migrations"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/db"
+	"github.com/blazeisclone/chamilion-platform/migrations"
 )
 
 type Env struct {

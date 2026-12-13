@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/example/invoice/internal/platform/errs"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
 )
 
 const maxBody = 1 << 20

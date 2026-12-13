@@ -19,12 +19,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/example/invoice/internal/identity/app"
-	"github.com/example/invoice/internal/identity/infra"
-	"github.com/example/invoice/internal/platform/auth"
-	"github.com/example/invoice/internal/platform/brand"
-	"github.com/example/invoice/internal/testdb"
-	transport "github.com/example/invoice/internal/transport/http"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/infra"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/brand"
+	"github.com/blazeisclone/chamilion-platform/internal/testdb"
+	transport "github.com/blazeisclone/chamilion-platform/internal/transport/http"
 )
 
 var (

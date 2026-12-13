@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	transport "github.com/example/invoice/internal/transport/http"
+	transport "github.com/blazeisclone/chamilion-platform/internal/transport/http"
 )
 
 // attack is one cross-tenant attempt by alice.

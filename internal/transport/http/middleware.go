@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/example/invoice/internal/platform/errs"
-	"github.com/example/invoice/internal/platform/reqctx"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
 // WorkspaceHeader selects the active workspace. It is always re-validated against memberships.

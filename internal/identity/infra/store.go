@@ -9,13 +9,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/example/invoice/internal/audit"
-	auditinfra "github.com/example/invoice/internal/audit/infra"
-	"github.com/example/invoice/internal/identity/app"
-	"github.com/example/invoice/internal/identity/domain"
-	"github.com/example/invoice/internal/identity/infra/sqlcgen"
-	"github.com/example/invoice/internal/platform/db"
-	"github.com/example/invoice/internal/platform/reqctx"
+	"github.com/blazeisclone/chamilion-platform/internal/audit"
+	auditinfra "github.com/blazeisclone/chamilion-platform/internal/audit/infra"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/infra/sqlcgen"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/db"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
 type Store struct{ db *db.DB }

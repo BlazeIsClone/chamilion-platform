@@ -11,14 +11,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/example/invoice/internal/identity/app"
-	"github.com/example/invoice/internal/identity/infra"
-	"github.com/example/invoice/internal/platform/auth"
-	"github.com/example/invoice/internal/platform/brand"
-	"github.com/example/invoice/internal/platform/config"
-	"github.com/example/invoice/internal/platform/db"
-	"github.com/example/invoice/internal/platform/logging"
-	transport "github.com/example/invoice/internal/transport/http"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/app"
+	"github.com/blazeisclone/chamilion-platform/internal/identity/infra"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/auth"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/brand"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/config"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/db"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/logging"
+	transport "github.com/blazeisclone/chamilion-platform/internal/transport/http"
 )
 
 func main() {

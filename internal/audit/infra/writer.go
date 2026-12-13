@@ -7,9 +7,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/example/invoice/internal/audit"
-	"github.com/example/invoice/internal/audit/infra/sqlcgen"
-	"github.com/example/invoice/internal/platform/reqctx"
+	"github.com/blazeisclone/chamilion-platform/internal/audit"
+	"github.com/blazeisclone/chamilion-platform/internal/audit/infra/sqlcgen"
+	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
 // Write appends an audit entry inside tx. The tenant comes from app.tenant_id (RLS
