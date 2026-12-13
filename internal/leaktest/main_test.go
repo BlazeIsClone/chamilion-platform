@@ -39,7 +39,12 @@ func TestMain(m *testing.M) {
 	if testing.Short() {
 		os.Exit(m.Run()) // DB tests call needDB and skip
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	// Server logs are noise in a passing run. Set APP_TEST_LOG=1 to see them when debugging.
+	logOut := io.Discard
+	if os.Getenv("APP_TEST_LOG") != "" {
+		logOut = os.Stderr
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(logOut, nil)))
 	ctx := context.Background()
 	var err error
 	if env, err = testdb.Start(ctx); err != nil {
@@ -138,7 +143,7 @@ func (c *client) do(method, path string, body any) (int, []byte) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, raw
 }

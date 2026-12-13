@@ -115,7 +115,7 @@ func migrate(ctx context.Context, url string) error {
 		return err
 	}
 	sqlDB := stdlib.OpenDB(*cfg.ConnConfig)
-	defer sqlDB.Close()
+	defer func() { _ = sqlDB.Close() }()
 	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
 	if err != nil {
 		return err

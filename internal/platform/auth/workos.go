@@ -59,7 +59,7 @@ func (w *WorkOS) Profile(ctx context.Context, id Identity) (Identity, error) {
 	if err != nil {
 		return id, fmt.Errorf("workos get user: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return id, fmt.Errorf("workos get user: status %d", resp.StatusCode)
 	}

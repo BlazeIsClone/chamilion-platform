@@ -113,10 +113,14 @@ END
 $$;
 -- +goose StatementEnd
 
+-- ALTER ... OWNER requires the new owner to hold CREATE on the schema. Grant it only for
+-- the ownership transfer, then take it back: app_definer must never create objects.
+GRANT CREATE ON SCHEMA public TO app_definer;
 ALTER FUNCTION app_find_user_id(text) OWNER TO app_definer;
 ALTER FUNCTION app_upsert_user(text, text, text) OWNER TO app_definer;
 ALTER FUNCTION app_create_workspace(text, text, text, text, text) OWNER TO app_definer;
 ALTER FUNCTION app_accept_invite(bytea, text, text) OWNER TO app_definer;
+REVOKE CREATE ON SCHEMA public FROM app_definer;
 
 REVOKE ALL ON FUNCTION app_find_user_id(text), app_upsert_user(text, text, text),
   app_create_workspace(text, text, text, text, text), app_accept_invite(bytea, text, text) FROM PUBLIC;

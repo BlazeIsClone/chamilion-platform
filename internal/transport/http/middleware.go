@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -47,7 +48,7 @@ func base(next http.Handler) http.Handler {
 		start := time.Now()
 		defer func() {
 			if p := recover(); p != nil {
-				slog.ErrorContext(holder.ctx, "panic", "panic", p)
+				slog.ErrorContext(holder.ctx, "panic", "panic", p, "stack", string(debug.Stack()))
 				writeError(rec, r, errs.Internal(nil))
 			}
 			slog.InfoContext(holder.ctx, "http request", "method", r.Method, "path", r.URL.Path,

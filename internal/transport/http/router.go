@@ -63,7 +63,7 @@ func (s *Server) Routes() []Route {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	for _, rt := range s.Routes() {
-		var h http.Handler = adapt(rt.Handle)
+		h := adapt(rt.Handle)
 		switch rt.Scope {
 		case ScopeTenant:
 			h = s.authenticate(s.tenant(h))

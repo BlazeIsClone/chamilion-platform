@@ -151,15 +151,20 @@ func TestRLSProbe(t *testing.T) {
 	})
 
 	t.Run("tenant A cannot insert into B", func(t *testing.T) {
-		inserts := map[string]string{
-			"memberships":       "INSERT INTO memberships (user_id, workspace_id, role) VALUES ($2, $1, 'owner')",
-			"workspace_invites": "INSERT INTO workspace_invites (workspace_id, email, role, token_hash, expires_at, invited_by) VALUES ($1, 'x@example.test', 'admin', decode(repeat('ab', 32), 'hex'), now() + interval '1 day', $2)",
-			"audit_log":         "INSERT INTO audit_log (actor_type, tenant_id, action, target_type, target_id, source) VALUES ('user', $1, 'x.y', 'x', 'x', 'ui')",
-			"status_history":    "INSERT INTO status_history (tenant_id, entity_type, entity_id, to_status, source) VALUES ($1, 'invoice', gen_random_uuid(), 'sent', 'ui')",
+		both := []any{f.B.ID, aliceID}
+		onlyB := []any{f.B.ID}
+		inserts := map[string]struct {
+			q    string
+			args []any
+		}{
+			"memberships":       {"INSERT INTO memberships (user_id, workspace_id, role) VALUES ($2, $1, 'owner')", both},
+			"workspace_invites": {"INSERT INTO workspace_invites (workspace_id, email, role, token_hash, expires_at, invited_by) VALUES ($1, 'x@example.test', 'admin', decode(repeat('ab', 32), 'hex'), now() + interval '1 day', $2)", both},
+			"audit_log":         {"INSERT INTO audit_log (actor_type, tenant_id, action, target_type, target_id, source) VALUES ('user', $1, 'x.y', 'x', 'x', 'ui')", onlyB},
+			"status_history":    {"INSERT INTO status_history (tenant_id, entity_type, entity_id, to_status, source) VALUES ($1, 'invoice', gen_random_uuid(), 'sent', 'ui')", onlyB},
 		}
-		for name, q := range inserts {
+		for name, in := range inserts {
 			rwTx(t, f.A.ID, aliceID, func(tx pgx.Tx) {
-				_, err := tx.Exec(ctx, q, f.B.ID, aliceID)
+				_, err := tx.Exec(ctx, in.q, in.args...)
 				var pgErr *pgconn.PgError
 				if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 					t.Errorf("%s: insert into B: got %v, want RLS violation (42501)", name, err)

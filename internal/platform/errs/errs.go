@@ -64,7 +64,18 @@ func Internal(err error) *Error {
 	return &Error{Kind: KindInternal, Code: "internal", Message: "something went wrong", Err: err}
 }
 
+// Normalize is From for return statements: it returns an untyped nil for a nil err.
+// Returning From(err) directly as an error would turn a nil *Error into a non-nil
+// interface value, so successful calls would look like failures.
+func Normalize(err error) error {
+	if err == nil {
+		return nil
+	}
+	return From(err)
+}
+
 // From converts any error into *Error, translating well-known database errors.
+// Use it to inspect an error (e.g. its Kind); use Normalize to return one.
 func From(err error) *Error {
 	if err == nil {
 		return nil

@@ -50,7 +50,7 @@ func (s *Service) ResolveUser(ctx context.Context, id auth.Identity) (uuid.UUID,
 		return err
 	})
 	if err != nil {
-		return uuid.Nil, errs.From(err)
+		return uuid.Nil, errs.Normalize(err)
 	}
 	if userID != uuid.Nil {
 		return userID, nil
@@ -69,7 +69,7 @@ func (s *Service) ResolveUser(ctx context.Context, id auth.Identity) (uuid.UUID,
 		userID, err = r.UpsertUser(ctx, id.Subject, email, strings.TrimSpace(id.Name))
 		return err
 	})
-	return userID, errs.From(err)
+	return userID, errs.Normalize(err)
 }
 
 // ResolveMembership returns the caller's role in workspaceID. Non-members get NotFound,
@@ -88,7 +88,7 @@ func (s *Service) ResolveMembership(ctx context.Context, workspaceID uuid.UUID) 
 		if e := errs.From(err); e.Kind == errs.KindNotFound {
 			return "", errs.NotFound("workspace")
 		}
-		return "", errs.From(err)
+		return "", errs.Normalize(err)
 	}
 	if suspended {
 		return "", errs.Forbidden("workspace_suspended", "this workspace is suspended")
@@ -111,7 +111,7 @@ func (s *Service) GetMe(ctx context.Context) (Me, error) {
 		me.Workspaces, err = r.ListMyWorkspaces(ctx)
 		return err
 	})
-	return me, errs.From(err)
+	return me, errs.Normalize(err)
 }
 
 func (s *Service) CreateWorkspace(ctx context.Context, in domain.WorkspaceInput) (domain.Workspace, error) {
@@ -149,7 +149,7 @@ func (s *Service) GetWorkspace(ctx context.Context) (domain.Workspace, error) {
 		ws, err = r.GetWorkspace(ctx)
 		return err
 	})
-	return ws, errs.From(err)
+	return ws, errs.Normalize(err)
 }
 
 func (s *Service) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) (domain.Workspace, error) {
@@ -178,7 +178,7 @@ func (s *Service) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) 
 		return r.Audit(ctx, audit.Entry{Action: "workspace.updated", TargetType: "workspace",
 			TargetID: ws.ID.String(), Metadata: map[string]any{"fields": p.ChangedFields()}})
 	})
-	return ws, errs.From(err)
+	return ws, errs.Normalize(err)
 }
 
 func (s *Service) ListMembers(ctx context.Context) ([]domain.MemberView, error) {
@@ -191,7 +191,7 @@ func (s *Service) ListMembers(ctx context.Context) ([]domain.MemberView, error) 
 		ms, err = r.ListMembers(ctx)
 		return err
 	})
-	return ms, errs.From(err)
+	return ms, errs.Normalize(err)
 }
 
 func memberErr(err error) error {
@@ -231,7 +231,7 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 		return r.Audit(ctx, audit.Entry{Action: "member.role_changed", TargetType: "user",
 			TargetID: target.String(), Metadata: map[string]any{"role": role}})
 	})
-	return errs.From(err)
+	return errs.Normalize(err)
 }
 
 func (s *Service) RemoveMember(ctx context.Context, target uuid.UUID) error {
@@ -255,7 +255,7 @@ func (s *Service) RemoveMember(ctx context.Context, target uuid.UUID) error {
 		}
 		return r.Audit(ctx, audit.Entry{Action: "member.removed", TargetType: "user", TargetID: target.String()})
 	})
-	return errs.From(err)
+	return errs.Normalize(err)
 }
 
 // CreatedInvite includes the one-time link. The raw token is never stored.
@@ -312,7 +312,7 @@ func (s *Service) ListInvites(ctx context.Context) ([]domain.Invite, error) {
 		invs, err = r.ListOpenInvites(ctx)
 		return err
 	})
-	return invs, errs.From(err)
+	return invs, errs.Normalize(err)
 }
 
 func (s *Service) RevokeInvite(ctx context.Context, id uuid.UUID) error {
@@ -329,7 +329,7 @@ func (s *Service) RevokeInvite(ctx context.Context, id uuid.UUID) error {
 		}
 		return r.Audit(ctx, audit.Entry{Action: "invite.revoked", TargetType: "invite", TargetID: id.String()})
 	})
-	return errs.From(err)
+	return errs.Normalize(err)
 }
 
 // AcceptInvite attaches the current user to the invite's workspace and returns its id.
@@ -345,7 +345,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token string) (uuid.UUID, er
 		wsID, err = r.AcceptInvite(ctx, sum[:])
 		return err
 	})
-	return wsID, errs.From(err)
+	return wsID, errs.Normalize(err)
 }
 
 // newToken returns a 256-bit random URL-safe token and its sha256.
