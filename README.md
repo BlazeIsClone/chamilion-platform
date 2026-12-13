@@ -38,7 +38,7 @@ Adding a route? Add it to `api/openapi.yaml` and add a leak case in
 `internal/leaktest/api_test.go`. CI fails otherwise.
 
 ## Demo (M0)
-With `make run-api` running in another terminal:
+With `make run-api` running in another terminal, on a fresh database (to reset: `docker compose down -v && make up && make migrate`):
 ```sh
 ALICE=$(make -s devtoken AS=alice); BOB=$(make -s devtoken AS=bob); CAROL=$(make -s devtoken AS=carol)
 api() { curl -s -H "Authorization: Bearer $1" -H "X-Workspace-ID: $2" -H 'Content-Type: application/json' "${@:3}"; echo; }
