@@ -1,9 +1,5 @@
-// Package infra implements identity persistence with plain pgx over the RLS-scoped
-// transactions from platform/db.
-//
-// Each repository method keeps its SQL in a constant right above it and scans straight
-// into domain types. Tenant-owned queries filter on app_current_tenant() as well as
-// relying on RLS, so a missing filter is caught twice.
+// Tenant-owned queries filter on app_current_tenant() even though RLS enforces it too,
+// so a missing filter is caught twice.
 package infra
 
 import (
@@ -39,16 +35,13 @@ func (s *Store) Tenant(ctx context.Context, fn func(app.TenantRepo) error) error
 	return s.db.WithTenantTx(ctx, func(tx pgx.Tx) error { return fn(&repo{tx: tx}) })
 }
 
-// repo implements all three repo interfaces; the RLS scope of the transaction decides
-// what it can actually see.
+// One type implements all three repo interfaces: the RLS scope of the transaction, not
+// the Go type, decides what it can see.
 type repo struct{ tx pgx.Tx }
-
-// ---- users ----
 
 const findUserIDBySubjectSQL = `
 SELECT coalesce(app_find_user_id($1), '00000000-0000-0000-0000-000000000000'::uuid)`
 
-// FindUserIDBySubject returns uuid.Nil when no user has this subject yet.
 func (r *repo) FindUserIDBySubject(ctx context.Context, subject string) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := r.tx.QueryRow(ctx, findUserIDBySubjectSQL, subject).Scan(&id)
@@ -71,9 +64,7 @@ func (r *repo) GetUser(ctx context.Context, id uuid.UUID) (domain.User, error) {
 	return u, err
 }
 
-// ---- workspaces ----
-
-// workspaceColumns is the column list scanWorkspace expects, in order.
+// Must stay in the order scanWorkspace scans.
 const workspaceColumns = `id, name, slug, currency, invoice_prefix, quote_prefix,
   payment_details_text, suspended_at, created_at, updated_at`
 
@@ -114,8 +105,6 @@ FROM memberships m
 JOIN workspaces w ON w.id = m.workspace_id
 WHERE m.user_id = app_current_user() AND m.workspace_id = $1`
 
-// GetMyMembership is used by tenant resolution: is the current user a member of this
-// workspace, and is the workspace suspended?
 func (r *repo) GetMyMembership(ctx context.Context, workspaceID uuid.UUID) (domain.Role, bool, error) {
 	var (
 		role        domain.Role
@@ -149,7 +138,6 @@ func (r *repo) GetWorkspace(ctx context.Context) (domain.Workspace, error) {
 	return scanWorkspace(r.tx.QueryRow(ctx, getWorkspaceSQL))
 }
 
-// updateWorkspaceSQL applies a partial update: a NULL parameter keeps the current value.
 const updateWorkspaceSQL = `
 UPDATE workspaces SET
   name                 = coalesce(@name, name),
@@ -167,8 +155,6 @@ func (r *repo) UpdateWorkspace(ctx context.Context, p domain.WorkspacePatch) (do
 	}))
 }
 
-// ---- members ----
-
 const listMembersSQL = `
 SELECT m.user_id, u.email, u.name, m.role, m.created_at
 FROM memberships m
@@ -185,8 +171,8 @@ func (r *repo) ListMembers(ctx context.Context) ([]domain.MemberView, error) {
 	})
 }
 
-// lockMembersSQL locks every membership row of the active workspace. It serializes role
-// changes so the last-owner rule cannot be raced by concurrent demotions.
+// Locks every membership of the workspace so concurrent demotions cannot race the
+// last-owner rule.
 const lockMembersSQL = `
 SELECT user_id, role FROM memberships
 WHERE workspace_id = app_current_tenant()
@@ -206,7 +192,6 @@ const updateMemberRoleSQL = `
 UPDATE memberships SET role = $2
 WHERE workspace_id = app_current_tenant() AND user_id = $1`
 
-// UpdateMemberRole reports whether a membership was updated (false: not a member).
 func (r *repo) UpdateMemberRole(ctx context.Context, userID uuid.UUID, role domain.Role) (bool, error) {
 	tag, err := r.tx.Exec(ctx, updateMemberRoleSQL, userID, role)
 	return tag.RowsAffected() == 1, err
@@ -220,8 +205,6 @@ func (r *repo) DeleteMember(ctx context.Context, userID uuid.UUID) (bool, error)
 	tag, err := r.tx.Exec(ctx, deleteMemberSQL, userID)
 	return tag.RowsAffected() == 1, err
 }
-
-// ---- invites ----
 
 const createInviteSQL = `
 INSERT INTO workspace_invites (workspace_id, email, role, token_hash, expires_at, invited_by)
@@ -270,8 +253,6 @@ func (r *repo) AcceptInvite(ctx context.Context, tokenHash []byte) (uuid.UUID, e
 		tokenHash, string(reqctx.SourceOf(ctx)), reqctx.RequestID(ctx)).Scan(&workspaceID)
 	return workspaceID, err
 }
-
-// ---- audit ----
 
 func (r *repo) Audit(ctx context.Context, e audit.Entry) error {
 	return auditinfra.Write(ctx, r.tx, e)

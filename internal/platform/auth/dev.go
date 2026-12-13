@@ -13,8 +13,8 @@ const (
 	devAudience = "app-api-dev"
 )
 
-// Dev verifies HS256 tokens minted by cmd/devtoken. Config refuses this mode in staging
-// and production.
+// Anyone with the shared secret can mint any identity, so config refuses this mode in
+// staging and production.
 type Dev struct{ secret []byte }
 
 func NewDev(secret string) *Dev { return &Dev{secret: []byte(secret)} }

@@ -11,7 +11,7 @@ import (
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
-// ---- response DTOs (mirrored in api/openapi.yaml) ----
+// Response DTOs must match api/openapi.yaml: TestOpenAPIMatchesRoutes only checks routes.
 
 type userDTO struct {
 	ID    uuid.UUID `json:"id"`
@@ -62,7 +62,7 @@ type inviteDTO struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	InvitedBy uuid.UUID `json:"invited_by"`
 	CreatedAt time.Time `json:"created_at"`
-	// Link is only returned once, at creation.
+	// Only returned at creation: the raw token is never stored.
 	Link string `json:"link,omitempty"`
 }
 
@@ -88,8 +88,6 @@ func toInviteDTO(i domain.Invite) inviteDTO {
 		InvitedBy: i.InvitedBy, CreatedAt: i.CreatedAt}
 }
 
-// ---- public ----
-
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) error {
 	if err := s.ping(r); err != nil {
 		return errs.Internal(err)
@@ -103,8 +101,6 @@ func (s *Server) getConfig(w http.ResponseWriter, _ *http.Request) error {
 	writeJSON(w, http.StatusOK, s.brand)
 	return nil
 }
-
-// ---- user scope ----
 
 func (s *Server) getMe(w http.ResponseWriter, r *http.Request) error {
 	me, err := s.identity.GetMe(r.Context())
@@ -152,8 +148,6 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]uuid.UUID{"workspace_id": wsID})
 	return nil
 }
-
-// ---- tenant scope ----
 
 func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) error {
 	ws, err := s.identity.GetWorkspace(r.Context())

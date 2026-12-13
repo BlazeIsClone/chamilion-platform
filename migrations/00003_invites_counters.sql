@@ -15,7 +15,6 @@ CREATE TABLE workspace_invites (
   updated_at   timestamptz NOT NULL DEFAULT now(),
   UNIQUE (workspace_id, id)
 );
--- At most one open invite per email per workspace.
 CREATE UNIQUE INDEX workspace_invites_open_email_idx ON workspace_invites (workspace_id, email)
   WHERE accepted_at IS NULL AND revoked_at IS NULL;
 CREATE INDEX workspace_invites_workspace_idx ON workspace_invites (workspace_id, created_at DESC);

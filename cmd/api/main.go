@@ -1,4 +1,3 @@
-// Command api serves the public REST API (and, from M4, the MCP endpoint).
 package main
 
 import (

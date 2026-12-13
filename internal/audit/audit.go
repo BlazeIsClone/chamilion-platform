@@ -1,9 +1,9 @@
-// Package audit records who did what. Entries are append-only (enforced by DB triggers
-// and grants) and written in the same transaction as the change they describe.
+// Entries are append-only (enforced by DB triggers and grants) and written in the same
+// transaction as the change they describe, so an audit row exists exactly when the change does.
 package audit
 
-// Entry describes one auditable action. The actor, tenant, source and request id are
-// taken from the request context by the writer.
+// Actor, tenant, source and request id are deliberately not fields: the writer takes them
+// from the request context so callers cannot spoof them.
 type Entry struct {
 	Action     string // "<entity>.<verb>", e.g. "member.role_changed"
 	TargetType string

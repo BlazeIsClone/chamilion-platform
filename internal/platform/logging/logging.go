@@ -1,5 +1,3 @@
-// Package logging builds the JSON slog logger. Every record automatically carries
-// request_id, workspace_id, user_id and source from the context.
 package logging
 
 import (

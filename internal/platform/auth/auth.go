@@ -18,8 +18,7 @@ type Identity struct {
 }
 
 type Verifier interface {
-	// Verify checks signature, expiry, issuer and audience, and returns the identity.
 	Verify(ctx context.Context, rawToken string) (Identity, error)
-	// Profile returns email and name for a subject. Called only when a user is first seen.
+	// Called only when a user is first seen: it costs a call to the identity provider.
 	Profile(ctx context.Context, id Identity) (Identity, error)
 }

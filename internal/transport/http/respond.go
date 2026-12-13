@@ -44,7 +44,6 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}})
 }
 
-// decode reads a JSON body strictly: unknown fields and trailing data are rejected.
 func decode(r *http.Request, dst any) error {
 	dec := json.NewDecoder(io.LimitReader(r.Body, maxBody))
 	dec.DisallowUnknownFields()

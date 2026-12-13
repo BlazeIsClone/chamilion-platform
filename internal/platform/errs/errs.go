@@ -1,5 +1,5 @@
-// Package errs defines the single application error type. Transport adapters map it to
-// HTTP status codes (and, from M4, MCP tool errors). Never leak internal details to clients.
+// One error type crosses every layer so REST and MCP map failures identically. Never leak
+// internal details to clients.
 package errs
 
 import (
@@ -22,13 +22,12 @@ const (
 	KindConflict
 )
 
-// Error is the one error type that crosses layer boundaries.
 type Error struct {
 	Kind    Kind
-	Code    string            // stable, machine readable, e.g. "last_owner"
-	Message string            // safe to show to end users
-	Fields  map[string]string // per-field validation messages
-	Err     error             // wrapped cause, never exposed
+	Code    string // stable, machine readable, e.g. "last_owner"
+	Message string // safe to show to end users
+	Fields  map[string]string
+	Err     error // wrapped cause, never exposed
 }
 
 func (e *Error) Error() string {
@@ -74,8 +73,7 @@ func Normalize(err error) error {
 	return From(err)
 }
 
-// From converts any error into *Error, translating well-known database errors.
-// Use it to inspect an error (e.g. its Kind); use Normalize to return one.
+// Use From to inspect an error (e.g. its Kind) and Normalize to return one.
 func From(err error) *Error {
 	if err == nil {
 		return nil
@@ -109,7 +107,6 @@ func From(err error) *Error {
 	return Internal(err)
 }
 
-// HTTPStatus maps an error kind to an HTTP status code.
 func HTTPStatus(e *Error) int {
 	switch e.Kind {
 	case KindNotFound:

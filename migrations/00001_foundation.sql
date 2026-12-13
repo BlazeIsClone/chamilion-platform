@@ -1,5 +1,4 @@
 -- +goose Up
--- Schema privileges. Objects are owned by app_migrate (the role running migrations).
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO app_rw, app_admin, app_definer;
 
@@ -34,7 +33,6 @@ END
 $$;
 -- +goose StatementEnd
 
--- Append-only guard for audit/history tables.
 -- +goose StatementBegin
 CREATE FUNCTION app_forbid_mutation() RETURNS trigger
 LANGUAGE plpgsql

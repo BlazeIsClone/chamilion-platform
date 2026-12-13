@@ -1,5 +1,4 @@
-// Package http is the REST adapter: it decodes requests, calls app services and encodes
-// responses. No business logic lives here.
+// No business logic lives here: REST and MCP must behave identically, so rules belong in app services.
 package http
 
 import (
@@ -11,18 +10,17 @@ import (
 	"github.com/blazeisclone/chamilion-platform/internal/platform/errs"
 )
 
-// Scope is the authentication level a route needs.
 type Scope int
 
 const (
-	ScopePublic Scope = iota // no auth
-	ScopeUser                // authenticated user, no workspace
-	ScopeTenant              // authenticated user + validated active workspace
+	ScopePublic Scope = iota
+	ScopeUser
+	ScopeTenant
 )
 
 type Route struct {
 	Method  string
-	Pattern string // net/http 1.22 pattern path, e.g. /v1/workspace/members/{userId}
+	Pattern string
 	Scope   Scope
 	Handle  func(w http.ResponseWriter, r *http.Request) error
 }
@@ -38,8 +36,8 @@ func NewServer(identity *app.Service, verifier auth.Verifier, b brand.Brand, pin
 	return &Server{identity: identity, verifier: verifier, brand: b, ping: ping}
 }
 
-// Routes is the single source of truth for the REST surface. The leak-coverage test
-// walks it, so every route must have a cross-tenant case or an explicit exemption.
+// The leak-coverage test walks this table, so every route must have a cross-tenant case
+// or an explicit exemption.
 func (s *Server) Routes() []Route {
 	return []Route{
 		{"GET", "/healthz", ScopePublic, s.healthz},

@@ -78,8 +78,6 @@ func randSuffix() string {
 	return hex.EncodeToString(b)
 }
 
-// ---- HTTP client helpers ----
-
 type client struct {
 	t      *testing.T
 	handle string
@@ -87,8 +85,7 @@ type client struct {
 	ws     string
 }
 
-// as returns a client authenticated as a dev user. Handles are suffixed per test run
-// so fixtures never collide.
+// Handles are suffixed per test run so fixtures never collide.
 func as(t *testing.T, handle string) *client {
 	t.Helper()
 	tok, err := dev.Mint("dev|"+handle, handle+"@example.test", handle, time.Hour)
@@ -148,7 +145,6 @@ func (c *client) do(method, path string, body any) (int, []byte) {
 	return resp.StatusCode, raw
 }
 
-// must performs a request, asserts the status and decodes the response into out (if non-nil).
 func (c *client) must(method, path string, body any, want int, out any) {
 	c.t.Helper()
 	status, raw := c.do(method, path, body)
@@ -198,7 +194,6 @@ func (c *client) me() meResp {
 	return m
 }
 
-// invite creates an invite in c's active workspace and returns its id and raw token.
 func (c *client) invite(email, role string) (uuid.UUID, string) {
 	c.t.Helper()
 	var inv inviteResp
@@ -215,7 +210,6 @@ func (c *client) accept(token string) {
 	c.must("POST", "/v1/invites/accept", map[string]string{"token": token}, 200, nil)
 }
 
-// join makes `member` part of `owner`'s active workspace with the given role.
 func join(t *testing.T, owner, member *client, role string) {
 	t.Helper()
 	_, tok := owner.invite(member.email(), role)

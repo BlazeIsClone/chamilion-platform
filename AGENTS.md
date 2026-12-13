@@ -58,6 +58,22 @@ checks this automatically: follow it and catch it in review.
   `app_current_tenant()`; RLS is the second guard, not the only one.
 - Migrations are additive first; destructive cleanup ships in a later release.
 
+## Comments: explain why, not what
+Code says what it does; a comment is only for what the code cannot say. Applies to Go,
+SQL, shell and config files alike.
+- **Keep or write a comment** for: the reason behind a non-obvious choice, a security or
+  tenancy constraint, an invariant a future change could break, a workaround for a tool or
+  platform quirk, or a magic value (e.g. a SQLSTATE code).
+- **Don't write** comments that restate the code or the name (`// GetUser gets a user`),
+  narrate steps, divide sections (`// ---- users ----`), list a field's obvious values, or
+  repeat what docs/spec.md or this file already say.
+- No doc comment is required on exported identifiers. Add one only when it carries a why
+  or a contract the signature can't express.
+- Directives are not comments and stay: `//go:embed`, `//nolint:<linter> // <reason>`,
+  `-- +goose ...`, `# shellcheck ...`.
+- When code changes, delete or update the comments next to it; a stale comment is worse
+  than none.
+
 ## Before you finish
 ```sh
 make lint   # gofmt, go vet, golangci-lint (same as CI)

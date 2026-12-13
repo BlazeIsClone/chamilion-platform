@@ -10,7 +10,6 @@ import (
 	"github.com/blazeisclone/chamilion-platform/internal/identity/domain"
 )
 
-// Store opens transactions with the right RLS scope. Implemented in identity/infra.
 type Store interface {
 	Anon(ctx context.Context, fn func(AnonRepo) error) error
 	User(ctx context.Context, fn func(UserRepo) error) error

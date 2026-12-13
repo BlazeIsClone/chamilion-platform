@@ -37,11 +37,6 @@ func find(ms []Member, id uuid.UUID) (Member, bool) {
 	return Member{}, false
 }
 
-// CheckRoleChange validates actor changing target's role to newRole, given every
-// current member of the workspace.
-//
-// Rules: needs members.manage; only owners may touch owners or grant owner;
-// the last owner can never be demoted.
 func CheckRoleChange(members []Member, actor uuid.UUID, target uuid.UUID, newRole Role) error {
 	a, ok := find(members, actor)
 	if !ok || !a.Role.Can(PermMembersManage) {
@@ -60,9 +55,6 @@ func CheckRoleChange(members []Member, actor uuid.UUID, target uuid.UUID, newRol
 	return nil
 }
 
-// CheckRemoval validates actor removing target. Anyone may remove themselves (leave);
-// otherwise members.manage is needed and only owners may remove owners.
-// The last owner can never be removed.
 func CheckRemoval(members []Member, actor uuid.UUID, target uuid.UUID) error {
 	a, ok := find(members, actor)
 	if !ok {
@@ -86,8 +78,7 @@ func CheckRemoval(members []Member, actor uuid.UUID, target uuid.UUID) error {
 	return nil
 }
 
-// CanInvite reports whether actorRole may invite someone with role invitee.
-// Owners are never invited (ownership is transferred), and admins can invite up to admin.
+// Owners are never invited: ownership changes only through an explicit transfer.
 func CanInvite(actorRole, invitee Role) bool {
 	return actorRole.Can(PermInvitesManage) && invitee != RoleOwner
 }

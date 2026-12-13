@@ -1,5 +1,4 @@
-// Package brand loads the platform (white-label) brand for this deployment.
-// No product name is ever hardcoded: everything user facing reads from here.
+// White label: no product name is ever hardcoded; everything user facing reads from here.
 package brand
 
 import (
@@ -17,8 +16,6 @@ type Icon struct {
 }
 
 type Theme struct {
-	// Colors are CSS custom property values keyed by shadcn token name
-	// (background, foreground, primary, primary-foreground, accent, ...).
 	Colors     map[string]string `json:"colors"`
 	FontFamily string            `json:"font_family"`
 	Radius     string            `json:"radius,omitempty"`
@@ -44,9 +41,7 @@ type Brand struct {
 	LegalURLs            LegalURLs `json:"legal_urls"`
 	MCPServerName        string    `json:"mcp_server_name"`
 	MCPServerDescription string    `json:"mcp_server_description"`
-	// ShowPlatformFooter controls the small "Sent with {product_name}" footer on
-	// customer-facing invoices and public pages.
-	ShowPlatformFooter bool `json:"show_platform_footer"`
+	ShowPlatformFooter   bool      `json:"show_platform_footer"`
 }
 
 func Load(path string) (Brand, error) {

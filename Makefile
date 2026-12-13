@@ -1,4 +1,3 @@
-# Developer entry points. Run from the repo root; `make` lists targets.
 # Multi-step logic lives in scripts/ so CI runs exactly the same commands.
 
 .DEFAULT_GOAL := help

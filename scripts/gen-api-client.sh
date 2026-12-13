@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Usage: gen-api-client.sh [--check] [app...]
-# Regenerates each frontend app's API client from api/openapi.yaml by running that app's
-# own `gen:api` script (each app picks its generator). With no apps given, runs every
-# frontend app that has a package.json. --check fails if a regenerated client differs from
-# what is committed, so CI catches a stale client.
+# Each app picks its own generator through its `gen:api` script. --check lets CI catch a
+# committed client that is stale against api/openapi.yaml.
 source "$(dirname "$0")/lib.sh"
 
 APPS=(web console admin)

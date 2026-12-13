@@ -65,7 +65,6 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	}
 }
 
-// TestPermissionMatrix checks each role against each tenant endpoint.
 func TestPermissionMatrix(t *testing.T) {
 	needDB(t)
 	s := randSuffix()
@@ -185,7 +184,6 @@ func TestLastOwner(t *testing.T) {
 		if n := ownerCount(t, ws.ID); n != 1 {
 			t.Fatalf("round %d: %d owners after concurrent demotions (codes %v)", i, n, codes)
 		}
-		// Restore: if o2 won, it makes o1 owner again; then o1 removes o2.
 		if codes[1] == 204 {
 			o2.must("PATCH", "/v1/workspace/members/"+o1ID.String(), map[string]string{"role": "owner"}, 204, nil)
 		}

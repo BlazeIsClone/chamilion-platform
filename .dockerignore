@@ -1,4 +1,3 @@
-# The API image needs only Go sources, migrations and brand config.
 .git
 .github
 web

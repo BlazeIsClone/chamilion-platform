@@ -1,4 +1,4 @@
-# Local development dependencies. Runs the cluster bootstrap (roles + database) on first start.
+# The bootstrap (roles + database) runs only on first start, while the data volume is empty.
 services:
   postgres:
     image: postgres:17-alpine

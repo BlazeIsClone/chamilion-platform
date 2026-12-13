@@ -1,5 +1,4 @@
-// Package app implements identity use cases. REST (and later MCP) handlers call these;
-// they contain no business logic of their own.
+// REST and MCP handlers call these use cases and must contain no business logic of their own.
 package app
 
 import (
@@ -33,7 +32,6 @@ func NewService(store Store, verifier auth.Verifier, inviteTTL time.Duration, ap
 		appURL: strings.TrimRight(appURL, "/"), now: time.Now}
 }
 
-// Require returns Forbidden unless the caller's role in the active workspace has p.
 func Require(ctx context.Context, p domain.Permission) error {
 	if !domain.Role(reqctx.Role(ctx)).Can(p) {
 		return errs.Forbidden("forbidden", "your role does not allow this action")
@@ -41,7 +39,7 @@ func Require(ctx context.Context, p domain.Permission) error {
 	return nil
 }
 
-// ResolveUser maps a verified identity to a local user id, creating the user on first sight.
+// Creates the local user on first sight: the identity provider is the source of truth.
 func (s *Service) ResolveUser(ctx context.Context, id auth.Identity) (uuid.UUID, error) {
 	var userID uuid.UUID
 	err := s.store.Anon(ctx, func(r AnonRepo) error {
@@ -72,8 +70,7 @@ func (s *Service) ResolveUser(ctx context.Context, id auth.Identity) (uuid.UUID,
 	return userID, errs.Normalize(err)
 }
 
-// ResolveMembership returns the caller's role in workspaceID. Non-members get NotFound,
-// so the response is the same whether or not the workspace exists.
+// Non-members get NotFound, so the response is the same whether or not the workspace exists.
 func (s *Service) ResolveMembership(ctx context.Context, workspaceID uuid.UUID) (domain.Role, error) {
 	var (
 		role      domain.Role
@@ -214,7 +211,8 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 		return err
 	}
 	err := s.store.Tenant(ctx, func(r TenantRepo) error {
-		members, err := r.LockMembers(ctx) // serializes concurrent changes in this workspace
+		// Lock first so concurrent demotions cannot both pass the last-owner check.
+		members, err := r.LockMembers(ctx)
 		if err != nil {
 			return err
 		}
@@ -258,7 +256,7 @@ func (s *Service) RemoveMember(ctx context.Context, target uuid.UUID) error {
 	return errs.Normalize(err)
 }
 
-// CreatedInvite includes the one-time link. The raw token is never stored.
+// The raw token is never stored, so the link can only be shown once, at creation.
 type CreatedInvite struct {
 	Invite domain.Invite
 	Link   string
@@ -332,7 +330,6 @@ func (s *Service) RevokeInvite(ctx context.Context, id uuid.UUID) error {
 	return errs.Normalize(err)
 }
 
-// AcceptInvite attaches the current user to the invite's workspace and returns its id.
 func (s *Service) AcceptInvite(ctx context.Context, token string) (uuid.UUID, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil || len(raw) != 32 {
@@ -348,7 +345,6 @@ func (s *Service) AcceptInvite(ctx context.Context, token string) (uuid.UUID, er
 	return wsID, errs.Normalize(err)
 }
 
-// newToken returns a 256-bit random URL-safe token and its sha256.
 func newToken() (string, []byte, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {

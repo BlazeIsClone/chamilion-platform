@@ -40,7 +40,6 @@ END
 $$;
 -- +goose StatementEnd
 
--- Creates a workspace with the current user as owner, plus its numbering counters.
 -- +goose StatementBegin
 CREATE FUNCTION app_create_workspace(p_name text, p_slug text, p_currency text,
                                      p_source text, p_request_id text) RETURNS uuid
@@ -70,7 +69,6 @@ END
 $$;
 -- +goose StatementEnd
 
--- Accepts an invite for the current user. The invite email must match the user's email.
 -- +goose StatementBegin
 CREATE FUNCTION app_accept_invite(p_token_hash bytea, p_source text, p_request_id text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER

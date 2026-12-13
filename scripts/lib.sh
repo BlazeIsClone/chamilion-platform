@@ -1,4 +1,3 @@
-# Sourced by the other scripts: strict mode, repo root as cwd, and .env loaded.
 # shellcheck shell=bash
 set -euo pipefail
 

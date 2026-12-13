@@ -13,8 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// WorkOS verifies AuthKit access tokens (RS256, JWKS published per client id) and fetches
-// user profiles from the User Management API, since access tokens carry no email.
+// Profiles come from the User Management API because AuthKit access tokens carry no email.
 type WorkOS struct {
 	clientID string
 	apiKey   string

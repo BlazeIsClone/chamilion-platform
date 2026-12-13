@@ -8,7 +8,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestOpenAPIMatchesRoutes keeps api/openapi.yaml and the router in lockstep.
 func TestOpenAPIMatchesRoutes(t *testing.T) {
 	raw, err := os.ReadFile("../../../api/openapi.yaml")
 	if err != nil {

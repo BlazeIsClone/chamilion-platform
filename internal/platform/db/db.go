@@ -1,5 +1,5 @@
-// Package db owns the connection pool and the transaction helpers that set the RLS context.
-// Every repository call in the API must run inside WithTenantTx or WithUserTx.
+// Every repository call in the API must run inside WithTenantTx or WithUserTx: outside
+// them no RLS context is set and every tenant policy fails closed.
 package db
 
 import (
@@ -41,8 +41,7 @@ func Open(ctx context.Context, url string) (*DB, error) {
 
 func (d *DB) Close() { d.Pool.Close() }
 
-// WithTenantTx runs fn in a transaction scoped to the active workspace from ctx.
-// app.tenant_id and app.user_id are transaction-local, so they never leak to the next
+// app.tenant_id and app.user_id are transaction-local so they never leak to the next
 // user of the pooled connection.
 func (d *DB) WithTenantTx(ctx context.Context, fn func(pgx.Tx) error) error {
 	tenant := reqctx.WorkspaceID(ctx)

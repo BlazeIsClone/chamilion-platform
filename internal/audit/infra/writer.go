@@ -1,4 +1,3 @@
-// Package infra writes audit entries with plain pgx.
 package infra
 
 import (
@@ -18,8 +17,7 @@ INSERT INTO audit_log (actor_type, actor_id, tenant_id, action, target_type, tar
 VALUES (@actor_type, @actor_id, app_current_tenant(), @action, @target_type, @target_id,
         @source, @request_id, @metadata)`
 
-// Write appends an audit entry inside tx. The tenant comes from app.tenant_id (RLS
-// enforces it), the actor from the request context.
+// The tenant comes from app.tenant_id, which RLS enforces, so it cannot be passed in.
 func Write(ctx context.Context, tx pgx.Tx, e audit.Entry) error {
 	meta := e.Metadata
 	if meta == nil {
@@ -31,7 +29,7 @@ func Write(ctx context.Context, tx pgx.Tx, e audit.Entry) error {
 	}
 	// No user in the context means the system acted (e.g. a background job).
 	actorType := "system"
-	var actorID *uuid.UUID // NULL for system actions
+	var actorID *uuid.UUID
 	if id := reqctx.UserID(ctx); id != uuid.Nil {
 		actorType, actorID = "user", &id
 	}

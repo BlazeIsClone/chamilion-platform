@@ -15,7 +15,7 @@ import (
 	"github.com/blazeisclone/chamilion-platform/internal/platform/reqctx"
 )
 
-// WorkspaceHeader selects the active workspace. It is always re-validated against memberships.
+// The client picks the workspace, so it is re-validated against memberships on every request.
 const WorkspaceHeader = "X-Workspace-ID"
 
 var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -30,7 +30,6 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// base: request id, source, access log, panic recovery. Applied to every route.
 func base(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-ID")
@@ -68,7 +67,6 @@ func setCtx(r *http.Request, ctx context.Context) *http.Request {
 	return r.WithContext(ctx)
 }
 
-// authenticate verifies the bearer token and resolves (or creates) the local user.
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -90,7 +88,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 	})
 }
 
-// tenant resolves the active workspace from the header and checks membership on every request.
+// Membership is checked on every request so a removed member loses access immediately.
 func (s *Server) tenant(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		wsID, err := uuid.Parse(r.Header.Get(WorkspaceHeader))

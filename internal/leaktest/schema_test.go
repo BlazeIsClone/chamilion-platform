@@ -64,7 +64,6 @@ func TestSchemaGuard(t *testing.T) {
 		t.Fatalf("schema guard saw only %d tables; query is broken", n)
 	}
 
-	// Role attributes.
 	for _, r := range []struct {
 		role   string
 		bypass bool
@@ -83,8 +82,6 @@ func TestSchemaGuard(t *testing.T) {
 		}
 	}
 
-	// SECURITY DEFINER functions: allowlisted, owned by app_definer, pinned search_path,
-	// and not executable by PUBLIC.
 	frows, err := env.Super.Query(ctx, `
 		SELECT p.proname, pg_get_userbyid(p.proowner), coalesce(array_to_string(p.proconfig, ','), ''),
 		       has_function_privilege('public', p.oid, 'EXECUTE')

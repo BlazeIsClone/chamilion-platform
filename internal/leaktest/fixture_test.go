@@ -8,15 +8,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// fixture: two fully populated tenants. The attacker is alice (owner of A); B belongs to bob.
 type fixture struct {
 	alice, bob, carol *client
 	A, B              wsResp
 	bobID, carolID    uuid.UUID
-	daveInviteID      uuid.UUID // open invite in B
+	daveInviteID      uuid.UUID
 	daveToken         string
-	aliceInviteID     uuid.UUID // open invite in A
-	secretsB          []string  // strings that must never appear in a response to alice
+	aliceInviteID     uuid.UUID
+	secretsB          []string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -46,7 +45,6 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-// assertNoSecrets fails if a response body mentions anything belonging to tenant B.
 func (f *fixture) assertNoSecrets(t *testing.T, label string, body []byte) {
 	t.Helper()
 	lower := strings.ToLower(string(body))
@@ -57,8 +55,8 @@ func (f *fixture) assertNoSecrets(t *testing.T, label string, body []byte) {
 	}
 }
 
-// snapshotB captures all of tenant B's state (via superuser, bypassing RLS) so attacks can
-// be checked for side effects.
+// Read as superuser, bypassing RLS, so attacks are checked for side effects too, not just
+// for what they return.
 func (f *fixture) snapshotB(t *testing.T) string {
 	t.Helper()
 	var snap string

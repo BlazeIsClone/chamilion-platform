@@ -13,7 +13,6 @@ var (
 	emailRe    = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 )
 
-// WorkspaceInput is validated before it reaches the database.
 type WorkspaceInput struct {
 	Name     string
 	Slug     string
@@ -34,7 +33,6 @@ func (in WorkspaceInput) Validate() map[string]string {
 	return f
 }
 
-// WorkspacePatch holds optional updates. Nil means unchanged.
 type WorkspacePatch struct {
 	Name               *string
 	Currency           *string
@@ -65,7 +63,7 @@ func (p WorkspacePatch) Validate() map[string]string {
 	return f
 }
 
-// RequiredPermissions returns what the patch needs: payment details are separately gated.
+// Payment details are gated separately: they decide where customers send money.
 func (p WorkspacePatch) RequiredPermissions() []Permission {
 	var ps []Permission
 	if p.Name != nil || p.Currency != nil || p.InvoicePrefix != nil || p.QuotePrefix != nil {
@@ -82,7 +80,6 @@ func NormalizeEmail(s string) (string, bool) {
 	return e, len(e) <= 320 && emailRe.MatchString(e)
 }
 
-// ChangedFields lists the field names present in the patch (for audit metadata).
 func (p WorkspacePatch) ChangedFields() []string {
 	var fs []string
 	for name, set := range map[string]bool{

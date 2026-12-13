@@ -1,4 +1,3 @@
-// Package config loads process configuration from APP_* environment variables.
 package config
 
 import (
@@ -10,18 +9,18 @@ import (
 )
 
 type Config struct {
-	Env         string `envconfig:"ENV" default:"development"` // development | test | staging | production
+	Env         string `envconfig:"ENV" default:"development"`
 	HTTPAddr    string `envconfig:"HTTP_ADDR" default:":8080"`
 	LogLevel    string `envconfig:"LOG_LEVEL" default:"info"`
 	BrandFile   string `envconfig:"BRAND_FILE" required:"true"`
-	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"` // app_rw
+	DatabaseURL string `envconfig:"DATABASE_URL" required:"true"` // must be app_rw: never an owner or BYPASSRLS role
 
-	AuthMode      string `envconfig:"AUTH_MODE" default:"workos"` // workos | dev
+	AuthMode      string `envconfig:"AUTH_MODE" default:"workos"`
 	DevAuthSecret string `envconfig:"DEV_AUTH_SECRET"`
 
 	WorkOSClientID string `envconfig:"WORKOS_CLIENT_ID"`
 	WorkOSAPIKey   string `envconfig:"WORKOS_API_KEY"`
-	WorkOSIssuer   string `envconfig:"WORKOS_ISSUER"` // optional; checked when set
+	WorkOSIssuer   string `envconfig:"WORKOS_ISSUER"`
 
 	InviteTTL time.Duration `envconfig:"INVITE_TTL" default:"168h"`
 }

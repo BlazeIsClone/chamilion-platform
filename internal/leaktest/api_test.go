@@ -8,25 +8,24 @@ import (
 	transport "github.com/blazeisclone/chamilion-platform/internal/transport/http"
 )
 
-// attack is one cross-tenant attempt by alice.
 type attack struct {
 	name string
-	c    *client // who sends it (already bound to a workspace header, or not)
-	path string  // concrete path
+	c    *client
+	path string
 	body any
-	want []int // acceptable statuses
+	want []int
 }
 
-// leakCase covers one route. Tenant-scoped routes additionally get the automatic
-// "alice sends B's workspace id in the header" attack from the runner.
+// Tenant-scoped routes also get the runner's automatic "alice sends B's workspace id in
+// the header" attack, so cases only need the route-specific ones.
 type leakCase struct {
 	method, pattern string
-	pathForB        func(f *fixture) string // the route path filled with B's ids (tenant routes)
+	pathForB        func(f *fixture) string
 	body            any
 	attacks         func(f *fixture) []attack
 }
 
-// exempt routes expose no tenant data at all.
+// Exempt only because these routes expose no tenant data at all.
 var exempt = map[string]string{
 	"GET /healthz": "liveness only, no data",
 	"GET /config":  "platform brand config, public by design",
@@ -35,7 +34,6 @@ var exempt = map[string]string{
 func static(p string) func(*fixture) string { return func(*fixture) string { return p } }
 
 var leakCases = []leakCase{
-	// ---- user scope ----
 	{method: "GET", pattern: "/v1/me", attacks: func(f *fixture) []attack {
 		return []attack{{name: "me lists only own workspaces", c: f.alice, path: "/v1/me", want: []int{200}}}
 	}},
@@ -54,7 +52,6 @@ var leakCases = []leakCase{
 		}
 	}},
 
-	// ---- tenant scope ----
 	{method: "GET", pattern: "/v1/workspace", pathForB: static("/v1/workspace")},
 	{method: "PATCH", pattern: "/v1/workspace", pathForB: static("/v1/workspace"),
 		body: map[string]string{"name": "pwned", "payment_details_text": "pwned"}},
@@ -91,7 +88,6 @@ var leakCases = []leakCase{
 
 func key(method, pattern string) string { return method + " " + pattern }
 
-// TestLeakCoverage fails when a route has neither a leak case nor an exemption.
 func TestLeakCoverage(t *testing.T) {
 	covered := map[string]bool{}
 	for _, c := range leakCases {
@@ -169,7 +165,6 @@ func TestCrossTenantAPI(t *testing.T) {
 	}
 }
 
-// A removed member loses access on the very next request.
 func TestRemovedMemberLosesAccess(t *testing.T) {
 	needDB(t)
 	f := newFixture(t)

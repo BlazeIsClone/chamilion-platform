@@ -1,5 +1,4 @@
-// Package domain holds identity rules: roles, permissions, membership invariants.
-// No I/O and no imports from infra or transport.
+// Domain rules stay pure (no I/O, no infra or transport imports) so they are unit-testable without a database.
 package domain
 
 import (
@@ -28,7 +27,7 @@ type Permission string
 
 const (
 	PermWorkspaceRead       Permission = "workspace.read"
-	PermWorkspaceUpdate     Permission = "workspace.update" // name, prefixes, currency
+	PermWorkspaceUpdate     Permission = "workspace.update"
 	PermPaymentDetailsWrite Permission = "workspace.payment_details.write"
 	PermWorkspaceDelete     Permission = "workspace.delete"
 	PermOwnershipTransfer   Permission = "workspace.ownership.transfer"
@@ -36,7 +35,7 @@ const (
 	PermMembersManage       Permission = "members.manage"
 	PermInvitesManage       Permission = "invites.manage"
 	PermBillingRead         Permission = "billing.read"
-	PermBillingWrite        Permission = "billing.write" // quotes, invoices, clients, items
+	PermBillingWrite        Permission = "billing.write" // deliberately also covers clients and items
 	PermPaymentsRecord      Permission = "payments.record"
 )
 
@@ -57,5 +56,5 @@ var rolePerms = map[Role][]Permission{
 
 func (r Role) Can(p Permission) bool { return slices.Contains(rolePerms[r], p) }
 
-// Permissions returns the role's permissions (for the UI to hide actions it can't take).
+// Exposed so the UI can hide actions the caller cannot take.
 func (r Role) Permissions() []Permission { return slices.Clone(rolePerms[r]) }

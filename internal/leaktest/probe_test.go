@@ -13,7 +13,7 @@ import (
 
 type tenantTable struct {
 	name, col      string
-	update, delete bool // app_rw privileges
+	update, delete bool
 }
 
 func tenantTables(t *testing.T) []tenantTable {
@@ -44,7 +44,6 @@ func tenantTables(t *testing.T) []tenantTable {
 	return tables
 }
 
-// rwTx runs fn as app_rw with the given RLS context.
 func rwTx(t *testing.T, tenant, user uuid.UUID, fn func(tx pgx.Tx)) {
 	t.Helper()
 	ctx := context.Background()

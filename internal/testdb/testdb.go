@@ -1,9 +1,3 @@
-// Package testdb provisions a real Postgres for integration tests: the cluster roles from
-// db/bootstrap.sql, a fresh database, and all goose migrations applied as app_migrate.
-//
-// By default it starts a postgres:17 container with testcontainers. Set
-// APP_TEST_DATABASE_URL to a superuser URL (e.g. postgres://postgres:postgres@localhost:5432/postgres)
-// to reuse an existing server instead; each run then gets its own throwaway database.
 package testdb
 
 import (
@@ -28,13 +22,13 @@ import (
 )
 
 type Env struct {
-	RW    *db.DB        // app_rw: what the API uses. Subject to RLS.
-	Super *pgxpool.Pool // superuser on the test database: for assertions only (bypasses RLS).
+	RW    *db.DB
+	Super *pgxpool.Pool // assertions only: it bypasses RLS
 	RWURL string
 	Close func()
 }
 
-// Start provisions the database. Call once per test package (from TestMain).
+// Call once per test package (from TestMain): each call provisions a new database.
 func Start(ctx context.Context) (*Env, error) {
 	var (
 		superURL  string
@@ -108,7 +102,6 @@ func provision(ctx context.Context, superURL string) (*Env, error) {
 	}}, nil
 }
 
-// Migrate applies all goose migrations using the given (owner) connection URL.
 func migrate(ctx context.Context, url string) error {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
@@ -126,8 +119,7 @@ func migrate(ctx context.Context, url string) error {
 	return nil
 }
 
-// bootstrapRoles runs db/bootstrap.sql minus CREATE DATABASE, tolerating roles that
-// already exist (when reusing a server).
+// Roles are cluster-wide, so they may already exist when APP_TEST_DATABASE_URL reuses a server.
 func bootstrapRoles(ctx context.Context, pool *pgxpool.Pool) error {
 	path, err := findRepoFile("db/bootstrap.sql")
 	if err != nil {

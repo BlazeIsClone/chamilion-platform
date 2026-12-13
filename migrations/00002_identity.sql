@@ -47,13 +47,11 @@ CREATE TABLE platform_admins (
 );
 CREATE TRIGGER platform_admins_updated_at BEFORE UPDATE ON platform_admins FOR EACH ROW EXECUTE FUNCTION app_set_updated_at();
 
--- ---- Privileges ----
 GRANT SELECT, UPDATE ON users TO app_rw;                 -- inserts go through app_upsert_user()
 GRANT SELECT, UPDATE ON workspaces TO app_rw;            -- inserts go through app_create_workspace()
 GRANT SELECT, INSERT, UPDATE, DELETE ON memberships TO app_rw;
 GRANT SELECT, INSERT, UPDATE ON users, workspaces, memberships TO app_definer;
 
--- ---- RLS ----
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users FORCE ROW LEVEL SECURITY;
 -- A user sees themself, plus the members of the active workspace.

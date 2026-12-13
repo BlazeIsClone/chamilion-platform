@@ -1,8 +1,3 @@
-// Command devtoken mints a local bearer token for APP_AUTH_MODE=dev.
-//
-//	go run ./cmd/devtoken -user alice
-//
-// The subject is "dev|<user>" and the email "<user>@example.test" unless overridden.
 package main
 
 import (

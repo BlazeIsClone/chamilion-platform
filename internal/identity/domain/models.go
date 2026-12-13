@@ -26,7 +26,6 @@ type Workspace struct {
 	UpdatedAt          time.Time
 }
 
-// WorkspaceSummary is one entry in the caller's workspace switcher.
 type WorkspaceSummary struct {
 	ID        uuid.UUID
 	Name      string

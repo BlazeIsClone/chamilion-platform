@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Usage: test.sh [--short] [go test args...]
-#   --short  unit tests only, no database
-#   default  everything, incl. the RLS schema guard and cross-tenant leak suite. Needs
-#            Docker (testcontainers) or APP_TEST_DATABASE_URL pointing at a superuser URL.
 source "$(dirname "$0")/lib.sh"
 
 if [[ "${1:-}" == "--short" ]]; then
