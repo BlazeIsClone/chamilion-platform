@@ -84,6 +84,19 @@ SQL, shell and config files alike.
 - When code changes, delete or update the comments next to it; a stale comment is worse
   than none.
 
+## Progress lives in Linear
+`docs/spec.md` says what we build; Linear (project "Invoice Platform", team `BLA`) is the
+only record of how far along it is. The milestones there match spec section 14. Read and
+update it through the Linear MCP server.
+- Before starting work, find its ticket or create one. Move it to In Progress when you
+  start and to Done when the change is merged. Put the ticket id (`BLA-123`) in the
+  branch name and the commit message.
+- Write tickets, milestones and status updates for a product manager: plain words, what
+  a customer can now do, no jargon. Technical detail (files, commits, decisions) goes in
+  a collapsed "Agent notes" section at the end.
+- Work that comes up mid-task and is not done gets its own ticket, not a TODO comment.
+- When a milestone finishes, post a short project update in Linear.
+
 ## Before you finish
 ```sh
 make lint   # gofmt, go vet, golangci-lint (same as CI)

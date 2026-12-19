@@ -338,7 +338,9 @@ Computed in the domain layer from line items (total = sum of quantity x unit pri
 
 **M5: Admin and pilot hardening** — `cmd/admin` CLI, audit log, invites/roles UI, observability and alerts, backup restore test, onboarding (workspace setup, CSV import for clients and items).
 
-Each milestone ends with: tests passing (including leak tests), a short README update, and a demo path a human can click through.
+Each milestone ends with: tests passing (including leak tests), a short README update, a demo path a human can click through, and its tickets closed in Linear.
+
+Progress against these milestones is tracked in Linear (project "Invoice Platform"), the single record of what is done and what is next. This section defines the milestones; Linear tracks their status.
 
 ## 15. Open decisions
 
